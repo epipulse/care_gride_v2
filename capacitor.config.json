@@ -1,0 +1,7 @@
+{
+  "appId": "in.caregrid.field",
+  "appName": "CareGrid",
+  "webDir": "www",
+  "server": {"androidScheme": "https", "cleartext": true},
+  "android": {"allowMixedContent": true}
+}

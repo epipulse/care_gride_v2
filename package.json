@@ -1,0 +1,32 @@
+{
+  "name": "caregrid",
+  "version": "2.0.0",
+  "private": true,
+  "description": "CareGrid: offline-first grid-based community health and environmental surveillance app. Android (Capacitor), web and server from one codebase.",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "vendor": "node scripts/copy-vendor.js",
+    "who": "node scripts/build-who.js",
+    "docs": "node scripts/build-docs.js",
+    "check": "node scripts/check.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "android:sync": "npm run vendor && npx cap sync android",
+    "android:open": "npx cap open android",
+    "android:build": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/filesystem": "^7.1.0",
+    "@capacitor/geolocation": "^7.1.0",
+    "@capacitor/share": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
+    "leaflet": "^1.9.4"
+  }
+}
