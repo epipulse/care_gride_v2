@@ -440,7 +440,7 @@
   function tabPlaces(t, b) {
     const by = {};
     for (const p of b.places) (by[p.type] = by[p.type] || []).push(p);
-    t.innerHTML = `<div class="card"><h2>Add a place</h2><div class="opts">${Object.entries(Q.PLACE_TYPES).map(([k, v]) => `<a class="opt" href="#/new/place?grid=${b.grid.id}&type=${k}" style="text-decoration:none;color:inherit">${v.icon} ${esc(v.label)}</a>`).join('')}</div></div>
+    t.innerHTML = `<div class="card"><h2>Add a place</h2><div class="row">${['school', 'anganwadi', 'food', 'water'].map((k) => `<a class="btn small ghost" href="#/govdata?target=places:${k}&grid=${b.grid.id}">⬆ Import ${esc(Q.PLACE_TYPES[k].label.toLowerCase())}s from file</a>`).join('')}</div><div class="opts">${Object.entries(Q.PLACE_TYPES).map(([k, v]) => `<a class="opt" href="#/new/place?grid=${b.grid.id}&type=${k}" style="text-decoration:none;color:inherit">${v.icon} ${esc(v.label)}</a>`).join('')}</div></div>
       ${Object.entries(by).map(([k, list]) => `<div class="card"><h2>${icon(k)} ${esc(Q.PLACE_TYPES[k].label)} (${list.length})</h2><div class="list">${list.map((p) => `<a class="item" href="#/place/${p.id}"><span class="grow"><b>${esc(p.name || Q.PLACE_TYPES[k].label)}</b><small>${esc(Object.values(p.fields || {}).flat().join(' · '))}</small></span><span class="end">${p.status === 'closed' ? '<span class="pill">closed</span>' : C.placeRisky(p) ? '<span class="pill red">action</span>' : '<span class="pill ok">ok</span>'}<br><small>${fmt(p.inspected)}</small></span></a>`).join('')}</div></div>`).join('') || '<div class="card empty">No places mapped yet.</div>'}`;
   }
 
@@ -658,14 +658,18 @@
     crumbs([['Government data', '']]);
     const acc = {open: ['ok', 'download'], portal: ['', 'view / search online'], request: ['warn', 'on request']};
     const grids = S.list('grids');
+    const pre = GD.TARGETS[q('target')] ? q('target') : 'facilities';
+    const radiusFor = (k) => (k === 'facilities' ? 5000 : k === 'reference' ? 0 : 2000);
+    const gtVal = () => ($('input[name="gt"]:checked') || {}).value || 'facilities';
     const sets = S.list('govdata').reduce((m, r) => { m[r.dataset] = (m[r.dataset] || 0) + 1; return m; }, {});
     view.innerHTML = `<div class="card"><h1>Government and open data</h1><p class="sub">Download (or request) the file, then import it here. Nothing is fetched automatically. Every imported record keeps its source and date; imported places are marked "needs visit" until the team checks them on the ground.</p>
       <div class="list">${GD.SOURCES.map((s) => `<div class="item"><span class="grow"><b>${esc(s.name)}</b> <span class="pill ${acc[s.access][0]}">${acc[s.access][1]}</span><small>${esc(s.what)}</small><small>${esc(s.how)}</small><small><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a> · imports as: ${esc((GD.TARGETS[s.mapsTo] || {}).label || s.mapsTo)}</small></span>${s.access === 'request' ? `<span class="end"><button class="btn small ghost" data-letter="${s.id}">Request letter</button></span>` : ''}</div>`).join('')}</div></div>
       <div class="card"><h2>Import a CSV</h2>
-      <div class="field"><label>What is in the file</label><select id="gt">${Object.entries(GD.TARGETS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></div>
-      <div class="field"><label>Grid (for places and reference tables)</label><select id="gg">${grids.map((g) => `<option value="${g.id}">${esc(g.code)}</option>`).join('')}</select></div>
-      <div class="row"><div class="field grow"><label>Keep rows within (metres of the grid centre, 0 = keep all)</label><input id="gr" type="number" value="5000"></div><div class="field grow"><label>Source name</label><input id="gs" placeholder="e.g. NIN list Guntur, Nov 2026"></div></div>
-      <div class="row"><label class="btn">Choose CSV file<input type="file" id="gf" accept=".csv,.txt" hidden></label><button class="btn ghost" id="gtpl">Blank template</button></div>
+      <div class="field"><div class="lbl">1. What is in the file</div><div class="opts">${Object.entries(GD.TARGETS).map(([k, v]) => `<label class="opt"><input type="radio" name="gt" value="${k}"${k === pre ? ' checked' : ''}>${esc(v.label)}</label>`).join('')}</div>
+        <div class="hint">Building footprints (Google Open Buildings) are imported on each grid's Map tab. Census and LGD tables go in as reference tables.</div></div>
+      <div class="field"><label>2. Grid (for places and reference tables)</label><select id="gg">${grids.map((g) => `<option value="${g.id}"${g.id === q('grid') ? ' selected' : ''}>${esc(g.code)}</option>`).join('')}</select></div>
+      <div class="row"><div class="field grow"><label>Keep rows within (metres of the grid centre, 0 = keep all)</label><input id="gr" type="number" value="${radiusFor(pre)}"></div><div class="field grow"><label>Source name</label><input id="gs" placeholder="e.g. NIN list Guntur, Nov 2026"></div></div>
+      <div class="row"><label class="btn">3. Choose CSV file<input type="file" id="gf" accept=".csv,.txt" hidden></label><button class="btn ghost" id="gtpl">Blank template</button></div>
       <div id="gprev"></div></div>
       ${Object.keys(sets).length ? `<div class="card"><h2>Reference tables</h2><div class="list">${Object.entries(sets).map(([k, n]) => `<div class="item"><span class="grow"><b>${esc(k)}</b><small>${n} rows</small></span><span class="end"><button class="btn small ghost" data-xset="${esc(k)}">CSV</button></span></div>`).join('')}</div></div>` : ''}`;
     $$('[data-letter]').forEach((x) => x.addEventListener('click', () => {
@@ -675,13 +679,13 @@
       ask('Request letter', `<textarea rows="14" style="width:100%">${esc(txt)}</textarea><p class="sub">Copy, edit and send on letterhead.</p>`, []);
     }));
     $$('[data-xset]').forEach((x) => x.addEventListener('click', () => PF.saveFile('govdata-' + x.dataset.xset.replace(/\W+/g, '_') + '.csv', EX.csv(S.list('govdata').filter((r) => r.dataset === x.dataset.xset).map((r) => Object.assign({lat: r.lat, lon: r.lon}, r.row))), 'text/csv')));
-    $('#gtpl').addEventListener('click', () => PF.saveFile($('#gt').value.replace(':', '-') + '-template.csv', GD.template($('#gt').value), 'text/csv'));
-    $('#gt').addEventListener('change', () => { $('#gr').value = $('#gt').value === 'facilities' ? 5000 : $('#gt').value === 'reference' ? 0 : 2000; });
+    $('#gtpl').addEventListener('click', () => PF.saveFile(gtVal().replace(':', '-') + '-template.csv', GD.template(gtVal()), 'text/csv'));
+    $$('input[name="gt"]').forEach((x) => x.addEventListener('change', () => { $('#gr').value = radiusFor(gtVal()); $('#gprev').innerHTML = ''; $('#gf').value = ''; }));
     $('#gf').addEventListener('change', async (e) => {
       const file = e.target.files[0]; if (!file) return;
       let parsed;
       try { parsed = GD.parse(await file.text()); } catch (x) { return toast(x.message); }
-      const target = $('#gt').value, tg = GD.TARGETS[target];
+      const target = gtVal(), tg = GD.TARGETS[target];
       let map = GD.guessColumns(parsed.head, target);
       const draw = () => {
         const g = S.get('grids', $('#gg').value) || {};
@@ -1010,7 +1014,7 @@
   function facilitiesScreen() {
     crumbs([['Health facilities', '']]);
     const list = S.list('facilities').sort((a, b) => C.levelOf(a.level).rank - C.levelOf(b.level).rank);
-    view.innerHTML = `<div class="card"><div class="row sb"><h1>Health facilities</h1><a class="btn" href="#/edit/facility/new">+ Facility</a></div><p class="sub">Shared by all grids. Services decide where the app suggests referring.</p>
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>Health facilities</h1><div class="row"><a class="btn ghost" href="#/govdata?target=facilities">⬆ Import from file</a><a class="btn" href="#/edit/facility/new">+ Facility</a></div></div><p class="sub">Shared by all grids. Services decide where the app suggests referring.</p>
       <div class="list">${list.map((f) => `<a class="item" href="#/edit/facility/${f.id}"><span class="ic">✚</span><span class="grow"><b>${esc(f.name)}</b><small>${esc(C.levelOf(f.level).label)}</small><small>${esc((f.services || []).join(', '))}</small></span>${C.hasPoint(f) ? '' : '<span class="pill warn">no GPS</span>'}</a>`).join('') || '<p class="empty">None yet.</p>'}</div></div>`;
   }
   function staffScreen() {
