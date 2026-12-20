@@ -10,7 +10,7 @@
      #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -21,6 +21,14 @@
   await S.load();
   PF.persist();
   const me = () => S.get('staff', settings.staffId);
+  /* PIN lock for team phones: who is unlocked lives only in memory (a reload or 10 minutes away locks the phone). */
+  let unlocked = null, lastActive = Date.now();
+  const PINFAIL = 'cg-pinfail';
+  ['pointerdown', 'keydown'].forEach((e) => addEventListener(e, () => { lastActive = Date.now(); }, {passive: true}));
+  const lockIfIdle = () => { if (unlocked && useMode() === 'team' && PN.idle(lastActive, Date.now())) { unlocked = null; route(); } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lockIfIdle(); });
+  setInterval(lockIfIdle, 60000);
+  const lockNow = () => { unlocked = null; route(); };
 
   /* ---------- small helpers ---------- */
   const $ = (s, el) => (el || document).querySelector(s);
@@ -234,9 +242,55 @@
       ${mine.length ? `<div class="grid2">${mine.map(card).join('')}</div>` : '<div class="card empty">No grids assigned to you yet. Add one, or ask your supervisor to assign you.</div>'}
       ${others.length ? `<details class="card"><summary><b>Other grids (${others.length})</b></summary><div class="grid2">${others.map(card).join('')}</div></details>` : ''}
       <div class="card"><div class="row"><a class="btn ghost" href="#/facreports">🏥 Facility reports</a><a class="btn ghost" href="#/points">🏅 Points and gifts</a><a class="btn ghost" href="#/reminders">⏰ My reminders</a><a class="btn ghost" href="#/facilities">🏥 Health facilities</a><a class="btn ghost" href="#/staff">👥 Staff & volunteers</a><a class="btn ghost" href="#/forms">📋 Forms & screening</a><a class="btn ghost" href="#/govdata">🏛 Government data</a><a class="btn ghost" href="#/scan">📷 Scan a card</a><a class="btn ghost" href="#/stock">📦 Medicines & supplies</a><a class="btn ghost" href="#/plan">🗓 Manager plan</a><a class="btn ghost" href="#/sitetypes">🧩 Site types</a><a class="btn ghost" href="#/settings">⚙ Settings, backup, export</a></div>
-      <p class="sub">Signed in as <b>${esc(me().name)}</b> (${esc(me().role || '')}) · <a href="#" id="switch">switch</a> · ${pend} change(s) waiting to upload · last sync: ${last ? new Date(last).toLocaleString('en-IN') : 'never'}</p></div>`;
-    $('#switch').addEventListener('click', (e) => { e.preventDefault(); settings.staffId = ''; saveSettings(); route(); });
+      <p class="sub">Signed in as <b>${esc(me().name)}</b> (${esc(me().role || '')}) · <a href="#" id="switch">switch</a> · <a href="#" id="lock">🔒 lock</a> · <a href="#/pin">change PIN</a> · ${pend} change(s) waiting to upload · last sync: ${last ? new Date(last).toLocaleString('en-IN') : 'never'}</p></div>`;
+    $('#switch').addEventListener('click', (e) => { e.preventDefault(); settings.staffId = ''; unlocked = null; saveSettings(); route(); });
+    $('#lock').addEventListener('click', (e) => { e.preventDefault(); lockNow(); });
     bindTicks();
+  }
+
+  /** Team phone: enter your PIN (or set it the first time). */
+  function lockScreen() {
+    const s = me();
+    crumbs([]);
+    $('#who').textContent = 'Locked';
+    const fails = JSON.parse(localStorage.getItem(PINFAIL) || '{}'), wait = PN.waitMs(fails, Date.now());
+    const field = (id, label) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" style="font-size:1.6rem;letter-spacing:.4em;max-width:10em"></div>`;
+    const first = !s.pinHash;
+    view.innerHTML = `<div class="card"><h1>🔒 ${esc(s.name)}</h1><p class="sub">${esc(s.role || '')}${settings.training ? ' · training' : ''}</p>
+      ${first ? `<p>Set your own PIN (4 to 6 digits). You will use it on any team phone; every record you save carries your name.</p>${field('p1', 'New PIN')}${field('p2', 'Same PIN again')}`
+        : wait ? `<p class="pill red">Too many wrong PINs. Try again in ${Math.ceil(wait / 60000)} minute(s).</p>` : field('p1', 'PIN')}
+      <div class="row">${wait && !first ? '' : `<button class="btn" id="pgo" type="button">${first ? 'Set PIN' : 'Unlock'}</button>`}<button class="btn ghost" id="pnot" type="button">Not ${esc(s.name.split(' ')[0])}?</button></div>
+      <p class="sub">${first ? 'Do this yourself; do not let someone else choose it.' : 'Forgot it? Ask your supervisor to reset it (Staff & volunteers), then set a new one.'}</p></div>`;
+    $('#pnot').addEventListener('click', () => { settings.staffId = ''; saveSettings(); route(); });
+    if (!$('#pgo')) return;
+    const go1 = async () => {
+      const a = $('#p1').value;
+      if (first) {
+        const w = PN.weak(a); if (w) return toast(w);
+        if (a !== $('#p2').value) return toast('The two PINs are different.');
+        await S.save('staff', Object.assign({id: s.id}, await PN.make(a)));
+        unlocked = s.id; lastActive = Date.now(); toast('PIN set.'); doSync(false); return route();
+      }
+      if (await PN.check(S.get('staff', s.id), a)) { localStorage.removeItem(PINFAIL); unlocked = s.id; lastActive = Date.now(); return route(); }
+      const f = PN.fail(fails, Date.now()); localStorage.setItem(PINFAIL, JSON.stringify(f));
+      toast(f.until > Date.now() ? 'Wrong PIN. Locked for a while.' : 'Wrong PIN (' + (PN.MAX_TRIES - (f.fails % PN.MAX_TRIES)) + ' tries left).'); lockScreen();
+    };
+    $('#pgo').addEventListener('click', go1);
+    $$('#p1,#p2').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); }));
+    setTimeout(() => $('#p1') && $('#p1').focus(), 50);
+  }
+  /** Change my own PIN. */
+  function pinScreen() {
+    const s = me();
+    crumbs([['Home', '#/'], ['Change PIN', '']]);
+    const f = (id, l) => `<div class="field"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`;
+    view.innerHTML = `<div class="card"><h1>Change my PIN</h1>${f('c0', 'Current PIN')}${f('c1', 'New PIN')}${f('c2', 'New PIN again')}<button class="btn" id="csave" type="button">Save</button></div>`;
+    $('#csave').addEventListener('click', async () => {
+      if (!(await PN.check(s, $('#c0').value))) return toast('The current PIN is wrong.');
+      const w = PN.weak($('#c1').value); if (w) return toast(w);
+      if ($('#c1').value !== $('#c2').value) return toast('The two new PINs are different.');
+      await S.save('staff', Object.assign({id: s.id}, await PN.make($('#c1').value))); toast('PIN changed (other team phones get it at their next sync).'); doSync(false); go('#/');
+    });
   }
 
   async function loadDemo() {
@@ -3084,9 +3138,16 @@
   function staffScreen() {
     crumbs([['Staff & volunteers', '']]);
     const grids = S.list('grids');
+    const boss = PN.canReset(me());
     view.innerHTML = `<div class="card"><div class="row sb"><h1>Staff & volunteers</h1><a class="btn" href="#/edit/staff/new">+ Person</a></div>
+      <div class="card"><h2>🔒 PINs</h2><div class="list">${S.list('staff').map((x) => `<div class="item"><span class="grow"><b>${esc(x.name)}</b><small>${x.pinHash ? 'PIN set ' + fmt(String(x.pinSetAt || '').slice(0, 10)) : 'no PIN yet: set at first use'}${x.pinResetBy ? ' · last reset by ' + esc(x.pinResetBy) : ''}</small></span>${boss && x.pinHash && x.id !== settings.staffId ? `<span class="end"><button class="btn small ghost" data-preset="${x.id}">Reset PIN</button></span>` : ''}</div>`).join('')}</div>${boss ? '' : '<p class="sub">A supervisor or admin can reset a forgotten PIN.</p>'}</div>
       <div class="list">${S.list('staff').map((s) => { const g = grids.filter((x) => x.staffId === s.id); return `<a class="item" href="#/edit/staff/${s.id}"><span class="ic">👤</span><span class="grow"><b>${esc(s.name)}</b><small>${esc(s.role || '')} · ${g.length} grid(s): ${esc(g.map((x) => x.code).join(', '))}</small></span></a>`; }).join('')}</div></div>
       <div class="card"><h2>Grid volunteers</h2><div class="list">${grids.map((g) => `<a class="item" href="#/edit/grid/${g.id}"><span class="grow"><b>${esc(g.code)}: ${esc(g.volunteerName || 'no volunteer yet')}</b><small>${esc(g.volunteerPhone || '')}</small></span></a>`).join('')}</div></div>`;
+    $$('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+      const x = S.get('staff', b.dataset.preset);
+      if (!confirm('Reset the PIN of ' + x.name + '? They set a new one the next time they open a team phone.')) return;
+      await S.save('staff', {id: x.id, pinHash: null, pinSalt: null, pinResetBy: me().name, pinResetAt: new Date().toISOString()}); toast('Reset.'); doSync(false); route();
+    }));
   }
 
   async function settingsScreen() {
@@ -3176,9 +3237,11 @@
       $('#who').textContent = m === 'shop' ? 'Shop' : m === 'agency' ? 'Department' : m === 'clinic' ? (settings.use.facilityName || 'Clinic') : 'Family';
       return R[p[0]] ? R[p[0]]() : useHome();
     }
+    if (me() && unlocked !== settings.staffId) return lockScreen();
     if (!p.length) return home();
     if (!me() && p[0] !== 'edit' && p[0] !== 'settings') return home();
     switch (p[0]) {
+      case 'pin': return pinScreen();
       case 'grid': return gridScreen(p[1], p[2]);
       case 'house': return houseScreen(p[1]);
       case 'person': return personScreen(p[1]);

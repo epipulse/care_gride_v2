@@ -358,3 +358,16 @@ A facility phone, tablet or PC (Doctor / ANM mode, set up from the admin page wi
 **The family's phone (Dawai Dost style).** When a prescription reaches the family, the phone sets medicine reminders for every medicine given, until the course ends, with a refill reminder 3 days before the end of courses of 28 days or more and a reminder on the review date. "My medicines" shows each medicine, the times, days left and a 7-day taken / missed strip, and can read today's medicines aloud.
 
 **The field team** sees a person's facility visits on the person page, and the facility's request to check at home in the consultations list.
+
+## 13. Staff PIN on team phones (`pin.js`)
+
+Team phones are shared, so each staff member and volunteer unlocks the phone with their own PIN; every record saved carries the name of the person who unlocked it.
+
+- **First use:** choose your name, set a PIN of 4 to 6 digits (not 1234, 0000, a year or one digit repeated). Set it yourself.
+- **Any team phone:** the PIN is saved on your staff record as a salted hash (PBKDF2-SHA-256), never in clear, and syncs, so it works on every team phone, also offline.
+- **Locks itself** after 10 minutes away from the app or untouched, and on every restart. "🔒 lock" on the home page locks at once; "switch" hands the phone to someone else.
+- **Wrong PINs:** after 5, the phone waits 1 minute; each further 5 doubles the wait (up to an hour).
+- **Forgot the PIN:** a Supervisor or Admin opens Staff & volunteers → PINs → Reset PIN; the person sets a new one at the next unlock. Resets are recorded (who, when).
+- **Change:** home page → change PIN.
+- **What it does not do:** a short PIN cannot stop someone who has the team token and the skill to test every PIN against the stored hash; it stops casual use of another person's name. Keep the team token secret, and cut off a lost phone on the admin page.
+- Family, shop, department and Doctor / ANM phones are not affected: each has its own approved device key.
