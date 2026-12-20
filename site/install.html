@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid: install</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section>
+    <h1>Install CareGrid</h1>
+    <p class="lead">One app for everyone. After installing, choose <b>Settings → How this phone is used</b>, then connect. Try everything first in <b>Training mode</b>: its data is separate and is never sent.</p>
+    <div class="grid">
+      <div class="card"><h3>📱 Android phone or tablet</h3><ol class="steps"><li>Get the APK from the project office (or the GitHub Releases page once published).</li><li>Allow "install unknown apps" for the file manager once; install.</li><li>Allow location, camera and notifications when asked.</li></ol></div>
+      <div class="card"><h3>💻 Windows PC</h3><ol class="steps"><li>Open the server address (https://…) in Edge or Chrome.</li><li>Menu → Apps → <b>Install this site as an app</b>.</li><li>It opens in its own window and works offline.</li></ol></div>
+      <div class="card"><h3>🌐 Any phone browser</h3><ol class="steps"><li>Open the server address.</li><li>Browser menu → Add to home screen.</li></ol><p class="sub">Medicine reminders ring reliably only in the Android app.</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>Then connect, by role</h2>
+    <div class="grid" id="roles"></div>
+  </section>
+  <section>
+    <h2>For the engineer: build the app</h2>
+    <ol class="steps">
+      <li>Install Node.js 20+, Android Studio (with JDK 17+) and Git.</li>
+      <li><code>git clone https://github.com/epipulse/care_gride_v2</code> → <code>npm ci</code> → <code>npm test</code></li>
+      <li><code>npm run android:build</code> builds a debug APK; for release, sign it with your own keystore (keep the keystore off GitHub).</li>
+      <li>Run the server: <code>npm start</code> (see <a href="deploy.html">Devices and network</a>).</li>
+    </ol>
+  </section>
+</main>
+<script src="roles.js"></script>
+<script src="nav.js"></script>
+<script>
+  document.getElementById('roles').innerHTML = ROLES.filter((r) => !['animals', 'vector', 'school', 'drone'].includes(r.id)).map((r) => `<div class="card"><h3>${r.icon} ${r.name}</h3><p class="sub">${r.device}</p><ol class="steps">${r.install.map((s) => `<li>${s}</li>`).join('')}</ol><a href="role.html#${r.id}">Use and troubleshooting →</a></div>`).join('');
+</script>
+</body>
+</html>

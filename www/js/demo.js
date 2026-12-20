@@ -256,6 +256,27 @@
       followUp: {date: d(1), what: 'Check BP twice after 2 weeks on the new dose'}});
     await S.save('consults', {personId: null, facilityId: phc.id, facilityName: phc.name, direction: 'facility-to-field', status: 'advised', urgency: 'This week', reason: 'New TB patient started on treatment', question: 'New TB patient started on treatment',
       patient: {name: 'Test Ramesh (demo)', sexAge: '45 M', village: g.village || '', phone: ''}, followUp: {date: d(2), what: 'Check he takes the TB tablets daily; screen the family for cough'}, fromName: 'Test ANM (ANM)', sentOn: d(-1), seenOn: d(-1), repliedAt: new Date().toISOString()});
+    // the PHC: pharmacy stock, OPD, lab, nursing, monthly checklist (made-up)
+    const CLm = (typeof module !== 'undefined' && module.exports) ? require('./clinic.js') : window.CG.clinic;
+    const phcStore = S.list('stores').find((x) => x.level === 'phc');
+    for (const [item, qty, batch, exp] of [['amlodipine10', 300, 'AM10-26', d(200)], ['amlodipine10', 60, 'AM10-25', d(40)], ['paracetamol_syr', 40, 'PCS-1', d(300)], ['ors', 200, 'ORS-9', d(400)], ['zinc', 140, 'ZN-3', d(250)], ['amoxicillin', 200, 'AMX-7', d(180)], ['glucose_strip', 100, 'GS-2', d(120)], ['dressing', 50, 'DR-1', d(500)], ['povidone', 20, 'PV-4', d(60)], ['arv', 10, 'ARV-2', d(90)]])
+      await S.save('stockmoves', {storeId: phcStore.id, facilityId: phc.id, itemId: item, qty, batch, expiry: exp, type: 'receipt', supplier: 'Demo district store', date: d(-20)});
+    const pat = {name: elder.name, sexAge: (elder.sex || '') + ' ' + Math.floor(C.ageDays(elder.dob) / 365.25), phone: '', village: g.village || ''};
+    const o1 = await S.save('opd', {facilityId: phc.id, facilityName: phc.name, date: d(-1), personId: elder.id, familyId: f7.id, patient: pat, visit: 'follow-up', complaint: 'Headache on and off', vitals: {bp: '158/96', pulse: '84'}, diag: ['hypertension'], diagnosis: 'Hypertension, not controlled',
+      rx: [{itemId: 'amlodipine10', dose: 1, freq: 'OD', days: 30, food: 'after', qty: 30}], labs: ['rbs'], advice: 'Less salt; walk daily; take the tablet every morning', followUp: {date: d(29), what: 'BP check'}, shareWithFamily: true, doctor: 'Dr Test MO', regNo: 'TEST-000', pharmacy: 'waiting', dispensed: []});
+    const mvNow = S.list('stockmoves');
+    const plan = CLm.dispensePlan(o1.rx, mvNow, phcStore, d(-1));
+    for (const m of CLm.dispenseMoves(plan, phcStore, o1, d(-1))) await S.save('stockmoves', m);
+    await S.save('opd', {id: o1.id, pharmacy: 'dispensed', dispensed: [{itemId: 'amlodipine10', want: 30, given: 30}], short: [], givenOn: d(-1), givenBy: 'Test Pharmacist'});
+    const lab1 = await S.save('labs', {facilityId: phc.id, opdId: o1.id, personId: elder.id, patientName: elder.name, testId: 'rbs', value: '132', unit: 'mg/dl', flag: '', date: d(-1), by: 'Test Lab Technician'});
+    for (const m of CLm.reagentMoves('rbs', S.list('stockmoves'), phcStore, lab1.id, d(-1))) await S.save('stockmoves', m);
+    await S.save('opd', {facilityId: phc.id, facilityName: phc.name, date: d(0), personId: null, patient: {name: 'Test Baby Kiran (demo)', sexAge: '2 M', phone: '', village: g.village || ''}, visit: 'new', complaint: 'Loose motions 2 days, no blood', vitals: {temp: '99.4', weight: '11'}, diag: ['diarrhoea'], diagnosis: 'Acute watery diarrhoea, some dehydration',
+      rx: [{itemId: 'ors', dose: 1, freq: 'STAT', days: 1, qty: 6}, {itemId: 'zinc', dose: 1, freq: 'OD', days: 14, qty: 14}, {itemId: 'paracetamol_syr', dose: 1, freq: 'SOS', days: 3, qty: 1}], labs: [], advice: 'ORS after every loose stool; continue breastfeeding and food; come back if blood in stool or not drinking', shareWithFamily: true, doctor: 'Dr Test MO', regNo: 'TEST-000', pharmacy: 'waiting', dispensed: []});
+    await S.save('opd', {facilityId: phc.id, facilityName: phc.name, date: d(0), personId: null, patient: {name: 'Test Ravi (demo)', sexAge: '34 M', phone: '', village: g.village || ''}, visit: 'new', complaint: 'Dog bite on the leg this morning', diag: ['animal_bite'], diagnosis: 'Category III bite', rx: [{itemId: 'arv', dose: 1, freq: 'STAT', days: 1, qty: 1}], labs: [], advice: 'Next doses on day 3, 7 and 28', followUp: {date: d(3), what: 'ARV dose 2'}, doctor: 'Dr Test MO', pharmacy: 'waiting', dispensed: []});
+    await S.save('nursing', {facilityId: phc.id, kind: 'dressing', date: d(0), patientName: 'Test Ravi (demo)', sexAge: '34 M', woundSite: 'Left calf', woundType: 'Animal bite', size: '2 × 1', exudate: 'Blood-stained', signs: [], material: 'Soap-water wash 15 min, povidone-iodine, loose dressing', nextOn: d(2), consent: true, by: 'Test Nursing Officer (Staff nurse)'});
+    await S.save('faccheck', {id: 'fc_' + phc.id + '_' + d(0).slice(0, 7), facilityId: phc.id, facilityName: phc.name, month: d(0).slice(0, 7), answers: {'0.0': 'yes', '0.1': 'yes', '0.2': 'partly', '2.0': 'no', '2.2': 'yes', '3.0': 'partly', '3.1': 'yes', '4.0': 'yes', '4.2': 'yes', '5.4': 'no'}, actions: 'Indent tracer medicines; clear water stagnation behind the labour room', by: 'Dr Test MO (Medical Officer)', date: d(0)});
+    // every stock move carries the facility of its store (so the facility's phone receives it)
+    for (const m of S.list('stockmoves')) { const st = S.get('stores', m.storeId); if (st && st.facilityId && !m.facilityId) await S.save('stockmoves', {id: m.id, facilityId: st.facilityId}); }
     return {grid: g, staff: me};
   }
   root.CG = root.CG || {};

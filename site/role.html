@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid: role guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="page"></main>
+<script src="roles.js"></script>
+<script src="nav.js"></script>
+<script>
+  function draw() {
+    const id = location.hash.slice(1) || 'field', r = ROLES.find((x) => x.id === id) || ROLES[0], g = GROUPS[r.group];
+    document.title = 'CareGrid: ' + r.name;
+    const i = ROLES.indexOf(r), prev = ROLES[(i + ROLES.length - 1) % ROLES.length], next = ROLES[(i + 1) % ROLES.length];
+    document.getElementById('page').innerHTML = `
+    <section><a href="index.html#map">← Back to the map</a>
+      <h1>${r.icon} ${r.name}</h1><span class="tag" style="color:${g.color}">${g.label}</span><span class="tag">${r.app}</span>
+      <p class="lead">${r.role}</p>
+      <div class="grid"><div class="card"><h3>📱 Device</h3><p>${r.device}</p></div><div class="card"><h3>⬆ Sends</h3><p>${r.sends}</p></div><div class="card"><h3>⬇ Receives</h3><p>${r.gets}</p></div></div></section>
+    <section><h2>What it does</h2><ul>${r.does.map((d) => `<li>${d}</li>`).join('')}</ul></section>
+    <section><h2>Install and set up</h2><ol class="steps">${r.install.map((d) => `<li>${d}</li>`).join('')}</ol><p><a href="install.html">All install guides</a> · <a href="deploy.html">Devices and network</a></p></section>
+    <section><h2>How to use it</h2><ul>${r.use.map((d) => `<li>${d}</li>`).join('')}</ul></section>
+    <section><h2>Troubleshooting and common questions</h2>${r.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
+      <details><summary>Something else is wrong</summary><p>Note what you tapped and what you saw, take a screenshot, and tell your supervisor, or open an issue on <a href="https://github.com/epipulse/care_gride_v2/issues">GitHub</a> (never put patient names or tokens in an issue).</p></details></section>
+    <section><a class="btn ghost" href="role.html#${prev.id}">← ${prev.icon} ${prev.name}</a><a class="btn ghost" href="role.html#${next.id}">${next.icon} ${next.name} →</a></section>`;
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', draw); draw();
+</script>
+</body>
+</html>

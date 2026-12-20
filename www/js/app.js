@@ -10,7 +10,7 @@
      #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -233,7 +233,7 @@
       ${remindersTodayCard()}
       ${mine.length ? `<div class="grid2">${mine.map(card).join('')}</div>` : '<div class="card empty">No grids assigned to you yet. Add one, or ask your supervisor to assign you.</div>'}
       ${others.length ? `<details class="card"><summary><b>Other grids (${others.length})</b></summary><div class="grid2">${others.map(card).join('')}</div></details>` : ''}
-      <div class="card"><div class="row"><a class="btn ghost" href="#/points">🏅 Points and gifts</a><a class="btn ghost" href="#/reminders">⏰ My reminders</a><a class="btn ghost" href="#/facilities">🏥 Health facilities</a><a class="btn ghost" href="#/staff">👥 Staff & volunteers</a><a class="btn ghost" href="#/forms">📋 Forms & screening</a><a class="btn ghost" href="#/govdata">🏛 Government data</a><a class="btn ghost" href="#/scan">📷 Scan a card</a><a class="btn ghost" href="#/stock">📦 Medicines & supplies</a><a class="btn ghost" href="#/plan">🗓 Manager plan</a><a class="btn ghost" href="#/sitetypes">🧩 Site types</a><a class="btn ghost" href="#/settings">⚙ Settings, backup, export</a></div>
+      <div class="card"><div class="row"><a class="btn ghost" href="#/facreports">🏥 Facility reports</a><a class="btn ghost" href="#/points">🏅 Points and gifts</a><a class="btn ghost" href="#/reminders">⏰ My reminders</a><a class="btn ghost" href="#/facilities">🏥 Health facilities</a><a class="btn ghost" href="#/staff">👥 Staff & volunteers</a><a class="btn ghost" href="#/forms">📋 Forms & screening</a><a class="btn ghost" href="#/govdata">🏛 Government data</a><a class="btn ghost" href="#/scan">📷 Scan a card</a><a class="btn ghost" href="#/stock">📦 Medicines & supplies</a><a class="btn ghost" href="#/plan">🗓 Manager plan</a><a class="btn ghost" href="#/sitetypes">🧩 Site types</a><a class="btn ghost" href="#/settings">⚙ Settings, backup, export</a></div>
       <p class="sub">Signed in as <b>${esc(me().name)}</b> (${esc(me().role || '')}) · <a href="#" id="switch">switch</a> · ${pend} change(s) waiting to upload · last sync: ${last ? new Date(last).toLocaleString('en-IN') : 'never'}</p></div>`;
     $('#switch').addEventListener('click', (e) => { e.preventDefault(); settings.staffId = ''; saveSettings(); route(); });
     bindTicks();
@@ -980,7 +980,7 @@
       ${vs.length ? `<div class="card"><div class="row sb"><h2>💉 Vaccines</h2><button class="btn small ghost" id="card">Card seen: all up to date</button></div><table class="vtable">${vs.map((v) => `<tr><td>${esc(v.label)}</td><td class="${v.state}">${v.state === 'given' ? '✓ ' + fmt(v.givenOn) : (v.state === 'missed' ? 'past age limit: catch-up as advised by MO' : esc(v.state) + ' · ' + fmt(v.due))}</td><td>${['due', 'overdue', 'upcoming'].includes(v.state) ? `<button class="btn small ghost" data-vax="${v.id}">Given today</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
       ${p.dob && age < 1826 ? `<div class="card"><h2>📏 Growth</h2><div class="row"><input id="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight kg"><input id="ht" type="number" step="0.1" inputmode="decimal" placeholder="${G.position(age) === 'lying' ? 'Length (lying) cm' : 'Height (standing) cm'}"><input id="mu" type="number" step="0.1" inputmode="decimal" placeholder="MUAC cm"${age < 183 ? ' hidden' : ''}></div><div id="z" class="zline">Measure ${G.position(age) === 'lying' ? 'lying down (under 2 years)' : 'standing (2 years and over)'}.</div><button class="btn small" id="savegrowth">Save measurement</button>
         <table class="vtable">${gr.map((m) => { const a = G.assess({ageDays: C.ageDays(p.dob, m.date), sex: p.sex, weightKg: m.weightKg, heightCm: m.heightCm, measured: m.measured, muacCm: m.muacCm}); return `<tr><td>${fmt(m.date)}</td><td>${m.weightKg || '-'} kg · ${m.heightCm || '-'} cm${m.muacCm ? ' · MUAC ' + m.muacCm : ''}</td><td>WAZ ${a.waz ?? '-'} · HAZ ${a.haz ?? '-'} · WHZ ${a.whz ?? '-'}</td><td>${a.flags.map((f) => `<span class="pill ${f.level === 'red' ? 'red' : 'warn'}">${f.code}</span>`).join(' ')}</td></tr>`; }).join('')}</table></div>` : ''}
-      ${dupCard(p)}${incidentCard('person', id, p.gridId)}${placesCard(p)}${F.isActive(p) ? consultsCard(p) + medsCard(p) : ''}
+      ${dupCard(p)}${incidentCard('person', id, p.gridId)}${placesCard(p)}${F.isActive(p) ? opdCard(p) + consultsCard(p) + medsCard(p) : ''}
       ${F.isActive(p) ? screeningCard(p) + formsCard('person', p, Object.assign(AS.personCtx(p), {bitten: S.list('events').some((e) => e.personId === p.id && e.syndrome === 'dogbite') || S.list('responses', {targetId: p.id}).some((x) => x.formId === 'animal_bite'), pregnant: preg, conditions: conds, vaccineGap: !!p.dob && age < 5 * 365.25 && V.toGive(p).some((x) => x.state === 'overdue' || x.state === 'missed')})) : ''}
       <div class="card"><h2>Illness reports</h2><div class="list">${ev.map((e) => `<a class="item" href="#/edit/event/${e.id}"><span class="ic">🤒</span><span class="grow"><b>${esc(C.syndrome(e.syndrome).label)}</b><small>Onset ${fmt(e.onset)}${e.lab ? ' · ' + esc(e.lab) : ''}${e.referredTo ? ' · referred to ' + esc(e.referredTo) : ''} · ${esc(e.outcome || 'outcome not recorded')}</small></span></a>`).join('') || '<p class="empty">None.</p>'}</div></div>
       ${(p.history || []).length ? `<details class="card"><summary><b>History (${p.history.length})</b></summary><div class="list">${p.history.map((x) => `<div class="item"><span class="grow"><b>${fmt(x.date)}: ${esc(x.type)}</b><small>${esc(x.reason || '')}${x.toHouse ? ' → house ' + esc((S.get('houses', x.toHouse) || {}).houseNo || '?') : ''}</small></span></div>`).join('')}</div></details>` : ''}`;
@@ -1165,7 +1165,7 @@
       {key: 'qty', label: 'Quantity', type: 'number', value: '1'}, {key: 'reason', label: 'For (illness / programme / note)'}]);
     if (!r || !(+r.qty > 0)) return;
     const c = SK.consume(moves(), st, r.item, +r.qty, target, C.today(), Object.assign({gridId, reason: r.reason}, settingOf()));
-    for (const m of c.moves) await S.save('stockmoves', m);
+    for (const m of c.moves) await saveMove(m);
     toast(c.short ? `Recorded ${+r.qty - c.short}; ${c.short} short (not enough usable stock).` : 'Recorded. Stock updated.');
     route();
   }
@@ -1246,7 +1246,7 @@
       <details class="card"><summary><b>Catalogue (${SK.ITEMS.length} items)</b></summary><table class="vtable">${SK.ITEMS.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.cat)}</td><td><small>${esc(x.use || '')}</small></td></tr>`).join('')}</table></details>`;
     $('#add').addEventListener('click', async () => { const s = await storeDialog(null); if (s) go('#/store/' + s.id); });
     if ($('#mykit')) $('#mykit').addEventListener('change', (e) => { settings.storeId = e.target.value; saveSettings(); toast('Saved for this phone.'); route(); });
-    $$('[data-red]').forEach((b) => b.addEventListener('click', async () => { const x = red[+b.dataset.red]; const t = SK.transfer(mv, x.from, x.to, x.itemId, x.qty); for (const m of t.moves) await S.save('stockmoves', Object.assign(m, {note: 'Redistribution: ' + x.why})); toast('Sent; the receiving store confirms on arrival.'); route(); }));
+    $$('[data-red]').forEach((b) => b.addEventListener('click', async () => { const x = red[+b.dataset.red]; const t = SK.transfer(mv, x.from, x.to, x.itemId, x.qty); for (const m of t.moves) await saveMove(Object.assign(m, {note: 'Redistribution: ' + x.why})); toast('Sent; the receiving store confirms on arrival.'); route(); }));
   }
   function storeScreen(id) {
     const st = S.get('stores', id);
@@ -1276,7 +1276,7 @@
         {key: 'item', label: 'Item', type: 'select', options: SK.ITEMS.map((x) => [x.id, x.name])}, {key: 'qty', label: 'Quantity', type: 'number'},
         {key: 'batch', label: 'Batch number'}, {key: 'expiry', label: 'Expiry date', type: 'date'}, {key: 'supplier', label: 'From (supplier / challan no.)'}]);
       if (!r || !(+r.qty > 0)) return;
-      await S.save('stockmoves', {storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch, expiry: r.expiry, supplier: r.supplier, type: 'receipt', date: C.today()});
+      await saveMove({storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch, expiry: r.expiry, supplier: r.supplier, type: 'receipt', date: C.today()});
       toast('Received.'); route();
     });
     $('#iss').addEventListener('click', async () => {
@@ -1287,7 +1287,7 @@
         {key: 'item', label: 'Item', type: 'select', options: avail.map((x) => [x.itemId, x.item.name + ' · ' + x.soh + ' in stock'])}, {key: 'qty', label: 'Quantity', type: 'number'}]);
       if (!r || !(+r.qty > 0)) return;
       const t = SK.transfer(mv, st, S.get('stores', r.to), r.item, +r.qty);
-      for (const m of t.moves) await S.save('stockmoves', m);
+      for (const m of t.moves) await saveMove(m);
       toast(t.short ? `Sent ${+r.qty - t.short}; ${t.short} short.` : 'Sent (earliest expiry first). The receiver confirms on arrival.'); route();
     });
     $('#adj').addEventListener('click', async () => {
@@ -1296,11 +1296,11 @@
         {key: 'qty', label: 'Quantity', type: 'number'}, {key: 'batch', label: 'Batch (if known)'}, {key: 'note', label: 'Note'}]);
       if (!r || !(+r.qty > 0)) return;
       const b = SK.batches(mv, id).find((x) => x.itemId === r.item && (!r.batch || x.batch === r.batch)) || {};
-      await S.save('stockmoves', {storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch || b.batch || '', expiry: b.expiry || '', type: r.type, note: r.note, date: C.today()});
+      await saveMove({storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch || b.batch || '', expiry: b.expiry || '', type: r.type, note: r.note, date: C.today()});
       toast('Recorded.'); route();
     });
-    $$('[data-got]').forEach((b) => b.addEventListener('click', async () => { await S.save('stockmoves', {id: b.dataset.got, pending: false, receivedOn: C.today()}); toast('Received.'); route(); }));
-    if ($('#pull')) $('#pull').addEventListener('click', async () => { let short = 0; for (const x of ind) { const t = SK.transfer(moves(), parent, st, x.itemId, x.qty); short += t.short; for (const m of t.moves) await S.save('stockmoves', m); } toast(short ? 'Sent what the parent store had; some items short there.' : 'Sent from ' + parent.name + '.'); route(); });
+    $$('[data-got]').forEach((b) => b.addEventListener('click', async () => { await saveMove({id: b.dataset.got, pending: false, receivedOn: C.today()}); toast('Received.'); route(); }));
+    if ($('#pull')) $('#pull').addEventListener('click', async () => { let short = 0; for (const x of ind) { const t = SK.transfer(moves(), parent, st, x.itemId, x.qty); short += t.short; for (const m of t.moves) await saveMove(m); } toast(short ? 'Sent what the parent store had; some items short there.' : 'Sent from ' + parent.name + '.'); route(); });
     if ($('#indcsv')) $('#indcsv').addEventListener('click', () => PF.saveFile(st.name.replace(/\W+/g, '_') + '-indent-' + C.today() + '.csv', EX.csv(ind.map((x) => ({item: x.name, unit: x.unit, quantity: x.qty, stock: x.soh, monthlyUse: x.amc, fieldNeed: x.need}))), 'text/csv'));
   }
 
@@ -1333,7 +1333,7 @@
     ['#pg', '#pd', '#ps'].forEach((s) => $(s).addEventListener('change', nav));
     $('#pr').addEventListener('click', () => window.print());
     if ($('#sfcsv')) $('#sfcsv').addEventListener('click', () => PF.saveFile(b.grid.code + '-supplies-' + C.today() + '.csv', EX.csv(sf.map((x) => ({item: x.name, unit: x.unit, needed: x.need, inStock: x.soh, short: x.short}))), 'text/csv'));
-    if ($('#req')) $('#req').addEventListener('click', async () => { const parent = S.get('stores', st.parentId); let short = 0; for (const x of sf.filter((y) => y.short)) { const t = SK.transfer(moves(), parent, st, x.itemId, x.short); short += t.short; for (const m of t.moves) await S.save('stockmoves', Object.assign(m, {note: 'For the ' + days + '-day plan'})); } toast(short ? 'Sent what ' + parent.name + ' had; ' + short + ' units short there: raise its indent.' : 'Sent from ' + parent.name + '.'); route(); });
+    if ($('#req')) $('#req').addEventListener('click', async () => { const parent = S.get('stores', st.parentId); let short = 0; for (const x of sf.filter((y) => y.short)) { const t = SK.transfer(moves(), parent, st, x.itemId, x.short); short += t.short; for (const m of t.moves) await saveMove(Object.assign(m, {note: 'For the ' + days + '-day plan'})); } toast(short ? 'Sent what ' + parent.name + ' had; ' + short + ' units short there: raise its indent.' : 'Sent from ' + parent.name + '.'); route(); });
   }
 
 
@@ -1864,6 +1864,7 @@
         <a class="tile" href="#/buy"><span>🧺</span><b>Food bought</b><small>${n('purchases')} in 30 days</small></a>
         <a class="tile" href="#/pantry/${esc(fid)}"><span>🧮</span><b>Stock check</b><small>before the next purchase</small></a>
         <a class="tile" href="#/meal/${esc(fid)}"><span>📷</span><b>Meal photo</b><small>${n('meals')} in 30 days</small></a>
+        <a class="tile" href="#/meds"><span>💊</span><b>My medicines</b><small>from the doctor's prescriptions</small></a>
         <a class="tile" href="#/reminders"><span>⏰</span><b>Reminders</b><small>medicines, visits, vaccine dates</small></a>
         <a class="tile" href="#/points"><span>🏅</span><b>Points and gifts</b><small>${(() => { const st = EN.standing(EN.familyEvents(familyData(fid)), 'family', gifts(), []); return st.level.icon + ' ' + st.total + ' points'; })()}</small></a></div>
       <p class="sub">${esc(CM.EMERGENCY)}</p><div class="row"><a class="btn danger" href="tel:108">📞 Call 108</a></div></div>`;
@@ -2496,7 +2497,7 @@
       ['✓ Recently closed', cs.filter((c) => c.status === 'closed').slice(-10)]];
     const row = (c) => `<a class="item" href="#/consult/${c.id}"><span class="ic">${/^Emergency/.test(c.urgency) ? '🚑' : '🩺'}</span><span class="grow"><b>${esc((c.patient || {}).name || '')} · ${esc((c.patient || {}).sexAge || '')}</b><small>${esc(c.urgency || '')} · ${fmt(c.sentOn)} · from ${esc(c.fromName || '')} · ${esc((c.question || c.reason || '').slice(0, 100))}</small></span><span class="end">${consultPill(c)}${unread(c) && !['sent', 'seen'].includes(c.status) ? ' <span class="pill red">new message</span>' : ''}${c.followUp && c.followUp.done ? ' <span class="pill ok">' + esc(c.followUp.result || 'done') + '</span>' : ''}</span></a>`;
     view.innerHTML = `${joinCard()}<div class="card"><div class="row sb"><h1>🩺 ${esc(u.facilityName || 'Facility')}</h1><button class="btn small ghost" id="csync" type="button">Check for new</button></div><p class="sub">${esc(u.name || '')}${u.role ? ' · ' + esc(u.role) : ''}</p>
-      <div class="row"><a class="btn" href="#/consultask">➕ Ask the field team to see a patient at home</a></div></div>
+      <div class="row"><a class="btn" href="#/consultask">➕ Ask the field team to see a patient at home</a></div></div>${clinicTiles()}
       ${groups.map(([t, list]) => `<div class="card"><h2>${t} (${list.length})</h2><div class="list">${list.map(row).join('') || '<p class="sub">None.</p>'}</div></div>`).join('')}`;
     $('#csync').addEventListener('click', async () => { await doSync(true); route(); });
   }
@@ -2524,13 +2525,374 @@
     });
   }
 
+  /* =====================================================================
+     Sub-centre / PHC: OPD and prescriptions, pharmacy, laboratory, stock, daily report (clinic.js);
+     the family's "My medicines" with reminders from the prescription (the Dawai Dost way);
+     the team's view of facility reports and of a person's facility visits.
+     ===================================================================== */
+  /** Every stock move carries the facility of its store, so the facility's phone receives it. */
+  const saveMove = (m) => { const st = m.storeId && S.get('stores', m.storeId); if (st && st.facilityId && !m.facilityId) m.facilityId = st.facilityId; return S.save('stockmoves', m); };
+  const myStores = () => S.list('stores').filter((s) => !s.deleted && s.facilityId === scope().facilityId);
+  async function myStore() {
+    let st = myStores().find((s) => ['phc', 'sc', 'block'].includes(s.level)) || myStores()[0];
+    if (!st) st = await S.save('stores', {name: (scope().facilityName || 'Facility') + ' pharmacy', level: 'phc', facilityId: scope().facilityId});
+    return st;
+  }
+  const facOpd = () => S.list('opd').filter((o) => !o.deleted && o.facilityId === scope().facilityId);
+  const rxText = (l) => `${l.dose || 1} ${esc(SK.item(l.itemId).unit)} ${esc(l.freq || '')}${l.days ? ' × ' + l.days + ' days' : ''}${l.food ? ' · ' + esc(l.food) + ' food' : ''}`;
+  const sohOf = (store, itemId) => SK.batches(moves(), store.id).filter((b) => b.itemId === itemId && !(b.expiry && b.expiry < C.today())).reduce((s, b) => s + b.qty, 0);
+
+  function clinicTiles() {
+    const o = facOpd(), today = o.filter((x) => x.date === C.today()).length;
+    const ph = CL.pharmacyQueue(o).length, lab = CL.labQueue(o.filter((x) => x.date >= C.addDays(C.today(), -7)), S.list('labs')).length;
+    return `<div class="card"><div class="tiles">
+      <a class="tile" href="#/opd/new"><span>🩺</span><b>New patient (OPD)</b><small>${today} seen today</small></a>
+      <a class="tile" href="#/pharmacy"><span>💊</span><b>Pharmacy</b><small>${ph ? ph + ' prescription(s) waiting' : 'nothing waiting'}</small></a>
+      <a class="tile" href="#/lab"><span>🧪</span><b>Laboratory</b><small>${lab ? lab + ' test(s) waiting' : 'nothing waiting'}</small></a>
+      <a class="tile" href="#/stock"><span>📦</span><b>Stock and utilisation</b><small>medicines, vaccines, lab kits</small></a>
+      <a class="tile" href="#/daily"><span>📊</span><b>Daily report</b><small>OPD, drugs, lab, stock-outs</small></a>
+      <a class="tile" href="#/opd"><span>📒</span><b>OPD register</b><small>search past visits</small></a>
+      <a class="tile" href="#/nursing"><span>🧑‍⚕️</span><b>Nursing station</b><small>injections, dressings (photos), procedures</small></a>
+      <a class="tile" href="#/ot"><span>🏥</span><b>Operation theatre</b><small>minor and major OT checklists</small></a>
+      <a class="tile" href="#/faccheck"><span>✅</span><b>Monthly facility checklist</b><small>MO / nursing officer</small></a></div></div>`;
+  }
+
+  /* ---------- OPD and prescription ---------- */
+  function opdNewScreen() {
+    const u = scope();
+    crumbs([['Facility', '#/'], ['New patient', '']]);
+    const meds = SK.ITEMS.filter((x) => ['Medicine', 'Vaccine', 'Consumable'].includes(x.cat));
+    let personId = null, n = 0;
+    const line = () => { n++; return `<div class="row bline" data-n="${n}"><select class="grow rxi"><option value="">Medicine…</option>${meds.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <input class="rxd" type="number" step="0.5" min="0" value="1" title="Units each time" style="width:4.5em"><select class="rxf">${Object.keys(CL.FREQ).map((f) => `<option ${f === 'BD' ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <input class="rxdays" type="number" min="1" value="5" title="Days" style="width:4.5em"><select class="rxfood"><option value="after">after food</option><option value="before">before food</option><option value="">-</option></select>
+      <input class="rxq" type="number" min="0" title="Quantity" style="width:5em"><small class="rxs"></small></div>`; };
+    view.innerHTML = `<div class="card"><h1>🩺 New patient: ${esc(u.facilityName || '')}</h1>
+      <div class="row"><input id="ocard" class="grow" placeholder="CareGrid card (CG:P:…) if the patient has one"><button class="btn small ghost" id="oscan" type="button">📷 Scan</button></div><video id="cam" playsinline muted hidden class="cam"></video><canvas id="cv" hidden></canvas>
+      <div class="row"><div class="field grow"><label for="oname">Name</label><input id="oname"></div><div class="field"><label for="oage">Age / sex</label><input id="oage" placeholder="54 F"></div><div class="field"><label for="ophone">Phone</label><input id="ophone" type="tel"></div></div>
+      <div class="row"><div class="field grow"><label for="ovill">Village / ward</label><input id="ovill"></div><div class="field"><label for="ovisit">Visit</label><select id="ovisit"><option value="new">New</option><option value="follow-up">Follow-up</option></select></div></div>
+      <div class="field"><label for="ocomp">Complaints (since when)</label><input id="ocomp"></div>
+      <div class="row"><div class="field"><label for="obp">BP</label><input id="obp" placeholder="130/80" style="width:7em"></div><div class="field"><label for="opulse">Pulse</label><input id="opulse" type="number" style="width:5em"></div><div class="field"><label for="otemp">Temp °F</label><input id="otemp" type="number" step="0.1" style="width:5em"></div><div class="field"><label for="owt">Weight kg</label><input id="owt" type="number" step="0.1" style="width:5em"></div><div class="field"><label for="ospo2">SpO2 %</label><input id="ospo2" type="number" style="width:5em"></div></div>
+      <div class="field"><label>Diagnosis group (for the daily report)</label><div class="row">${CL.DIAG.map(([k, l]) => `<label class="opt"><input type="checkbox" class="odiag" value="${k}"> ${esc(l)}</label>`).join('')}</div></div>
+      <div class="field"><label for="odx">Diagnosis / notes</label><input id="odx"></div></div>
+      <div class="card"><h2>💊 Prescription</h2><p class="sub">Units each time · how often (OD once, BD twice, TDS three times, QID four times, HS at night, SOS when needed, STAT once) · days. Quantity is worked out; change it if needed. Stock in the pharmacy is shown.</p>
+        <div id="rxlines">${line()}</div><button class="btn small ghost" id="rxadd" type="button">+ Another medicine</button></div>
+      <div class="card"><h2>🧪 Lab tests</h2><div class="row">${CL.LAB_TESTS.map((t) => `<label class="opt"><input type="checkbox" class="olab" value="${t.id}"> ${esc(t.name)}</label>`).join('')}</div></div>
+      <div class="card"><h2>Advice and next step</h2><div class="field"><label for="oadv">Advice for the patient</label><input id="oadv"></div>
+        <div class="row"><div class="field grow"><label for="oref">Refer to (if referred)</label><input id="oref"></div><div class="field"><label for="ofu">Review on</label><input id="ofu" type="date"></div><div class="field grow"><label for="ofuw">What to review</label><input id="ofuw"></div></div>
+        <label class="opt"><input type="checkbox" id="oshare" checked> Send the prescription and review date to the family's CareGrid phone (medicine reminders; no diagnosis or lab results)</label>
+        <label class="opt"><input type="checkbox" id="ofield"> Ask the field team to check at home (adherence, BP / sugar, wound, newborn…)</label>
+        <div class="row"><button class="btn" id="osave" type="button">Save and send to pharmacy / lab</button></div></div>`;
+    const store = myStores()[0];
+    const recalc = (row) => { const it = row.querySelector('.rxi').value, l = {dose: row.querySelector('.rxd').value, freq: row.querySelector('.rxf').value, days: row.querySelector('.rxdays').value};
+      if (!row.querySelector('.rxq').dataset.touched) row.querySelector('.rxq').value = it ? CL.qtyFor(l) : '';
+      row.querySelector('.rxs').textContent = it && store ? sohOf(store, it) + ' in stock' : ''; };
+    const bindLine = (row) => { row.querySelectorAll('select,input').forEach((x) => x.addEventListener(x.tagName === 'SELECT' ? 'change' : 'input', () => { if (x.classList.contains('rxq')) x.dataset.touched = 1; recalc(row); })); };
+    $$('.bline').forEach(bindLine);
+    $('#rxadd').addEventListener('click', () => { $('#rxlines').insertAdjacentHTML('beforeend', line()); bindLine($$('.bline').slice(-1)[0]); });
+    $('#oscan').addEventListener('click', () => scanInto($('#cam'), $('#cv'), (t) => { $('#ocard').value = t; }));
+    $('#osave').addEventListener('click', async () => {
+      const sc = ID.parseScan($('#ocard').value); personId = sc.kind === 'person' ? sc.id : null;
+      if (!$('#oname').value.trim()) return toast('Give the patient\'s name.');
+      const rx = $$('.bline').map((r) => ({itemId: r.querySelector('.rxi').value, dose: +r.querySelector('.rxd').value || 1, freq: r.querySelector('.rxf').value, days: +r.querySelector('.rxdays').value || 1, food: r.querySelector('.rxfood').value, qty: +r.querySelector('.rxq').value || 0})).filter((l) => l.itemId);
+      const labs = $$('.olab').filter((x) => x.checked).map((x) => x.value);
+      const patient = {name: $('#oname').value.trim(), sexAge: $('#oage').value.trim(), phone: $('#ophone').value.trim(), village: $('#ovill').value.trim()};
+      const fu = $('#ofu').value ? {date: $('#ofu').value, what: $('#ofuw').value.trim()} : null;
+      const o = await S.save('opd', {facilityId: u.facilityId, facilityName: u.facilityName || '', date: C.today(), personId, patient, visit: $('#ovisit').value, complaint: $('#ocomp').value.trim(),
+        vitals: {bp: $('#obp').value.trim(), pulse: $('#opulse').value, temp: $('#otemp').value, weight: $('#owt').value, spo2: $('#ospo2').value}, diag: $$('.odiag').filter((x) => x.checked).map((x) => x.value), diagnosis: $('#odx').value.trim(),
+        rx, labs, advice: $('#oadv').value.trim(), referTo: $('#oref').value.trim(), followUp: fu, shareWithFamily: $('#oshare').checked, toField: $('#ofield').checked,
+        doctor: u.name || '', regNo: u.regNo || '', role: u.role || '', pharmacy: rx.length ? 'waiting' : null, dispensed: []});
+      if ($('#ofield').checked) await S.save('consults', {personId, facilityId: u.facilityId, facilityName: u.facilityName || '', opdId: o.id, direction: 'facility-to-field', status: 'advised', urgency: 'This week', reason: [$('#odx').value.trim(), $('#oadv').value.trim()].filter(Boolean).join(' · '), question: $('#odx').value.trim(),
+        patient, followUp: {date: fu ? fu.date : C.addDays(C.today(), 7), what: (fu && fu.what) || 'Check the patient takes the medicines; report back'}, fromName: (u.name || '') + (u.role ? ' (' + u.role + ')' : ''), doctor: u.name || '', regNo: u.regNo || '', sentOn: C.today(), seenOn: C.today(), repliedAt: new Date().toISOString()});
+      toast(rx.length ? 'Saved. The pharmacy sees it now.' : 'Saved.'); doSync(false); go('#/opd/' + o.id);
+    });
+  }
+  function opdListScreen() {
+    crumbs([['Facility', '#/'], ['OPD register', '']]);
+    const all = facOpd().sort((a, b) => ((a.date + a.updatedAt) < (b.date + b.updatedAt) ? 1 : -1));
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>📒 OPD register</h1><a class="btn" href="#/opd/new">+ New patient</a></div><input id="oq" placeholder="Search name, phone, village"><div class="list" id="ol"></div></div>`;
+    const draw = () => { const t = $('#oq').value.toLowerCase(); $('#ol').innerHTML = all.filter((o) => !t || JSON.stringify(o.patient).toLowerCase().includes(t)).slice(0, 80).map((o) => `<a class="item" href="#/opd/${o.id}"><span class="ic">🩺</span><span class="grow"><b>${esc(o.patient.name)} · ${esc(o.patient.sexAge || '')}</b><small>${fmt(o.date)} · ${esc((o.diag || []).map((k) => (CL.DIAG.find((d) => d[0] === k) || [k, k])[1]).join(', ') || o.diagnosis || '')} · ${(o.rx || []).length} medicine(s)</small></span><span class="end">${o.pharmacy ? `<span class="pill ${o.pharmacy === 'dispensed' ? 'ok' : 'warn'}">${esc(o.pharmacy)}</span>` : ''}</span></a>`).join('') || '<p class="sub">None.</p>'; };
+    $('#oq').addEventListener('input', draw); draw();
+  }
+  function opdScreen(id) {
+    const o = S.get('opd', id); if (!o) return notFound();
+    const team = useMode() === 'team';
+    crumbs(team ? [['Facility visit', '']] : [['OPD register', '#/opd'], [o.patient.name, '']]);
+    const labs = S.list('labs').filter((l) => l.opdId === id);
+    const given = new Map((o.dispensed || []).map((x) => [x.itemId, x.given]));
+    const v = o.vitals || {};
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>🩺 ${esc(o.patient.name)}</h1>${o.pharmacy ? `<span class="pill ${o.pharmacy === 'dispensed' ? 'ok' : 'warn'}">${esc(o.pharmacy)}</span>` : ''}</div>
+      <p class="sub">${esc([o.patient.sexAge, o.patient.village, o.patient.phone && '📞 ' + o.patient.phone].filter(Boolean).join(' · '))} · ${fmt(o.date)} · ${esc(o.facilityName || '')} · ${esc(o.doctor || '')}${o.regNo ? ' (Reg. ' + esc(o.regNo) + ')' : ''}</p>
+      ${o.complaint ? `<p><b>Complaints:</b> ${esc(o.complaint)}</p>` : ''}<p class="sub">${esc(['BP ' + (v.bp || '-'), v.pulse && 'pulse ' + v.pulse, v.temp && v.temp + ' °F', v.weight && v.weight + ' kg', v.spo2 && 'SpO2 ' + v.spo2 + '%'].filter(Boolean).join(' · '))}</p>
+      <p><b>Diagnosis:</b> ${esc([(o.diag || []).map((k) => (CL.DIAG.find((d) => d[0] === k) || [k, k])[1]).join(', '), o.diagnosis].filter(Boolean).join(' · ') || '-')}</p></div>
+      <div class="card"><h2>💊 Prescription</h2><table class="vtable"><tr><th>Medicine</th><th>How</th><th>Prescribed</th><th>Given</th></tr>${(o.rx || []).map((l) => `<tr><td>${esc(SK.item(l.itemId).name)}</td><td>${rxText(l)}</td><td>${l.qty || CL.qtyFor(l)}</td><td>${given.has(l.itemId) ? given.get(l.itemId) : '-'}</td></tr>`).join('') || '<tr><td class="sub">None.</td></tr>'}</table>
+        ${(o.short || []).length ? `<p class="pill red">Not available: ${esc(o.short.map((s) => SK.item(s.itemId).name + ' × ' + s.qty).join(', '))}</p>` : ''}${o.givenBy ? `<p class="sub">Given by ${esc(o.givenBy)} on ${fmt(o.givenOn)}</p>` : ''}</div>
+      ${(o.labs || []).length ? `<div class="card"><h2>🧪 Lab</h2><table class="vtable">${o.labs.map((t) => { const r = labs.find((l) => l.testId === t); return `<tr><td>${esc(CL.test(t).name)}</td><td>${r ? esc(r.value) + ' ' + esc(r.unit || '') + (r.flag ? ` <span class="pill ${r.flag === 'positive' ? 'red' : 'warn'}">${esc(r.flag)}</span>` : '') : '<span class="pill warn">waiting</span>'}</td></tr>`; }).join('')}</table></div>` : ''}
+      <div class="card"><h2>Advice and next step</h2><p>${esc(o.advice || '-')}</p>${o.referTo ? `<p><b>Referred to:</b> ${esc(o.referTo)}</p>` : ''}${o.followUp ? `<p><b>Review:</b> ${fmt(o.followUp.date)} ${esc(o.followUp.what || '')}</p>` : ''}
+        <p class="sub">${o.shareWithFamily !== false ? (o.familyId ? '📱 Sent to the family\'s phone (prescription and review date only).' : o.personId ? '📱 Goes to the family\'s phone after the next sync.' : 'No CareGrid card: not sent to a family phone.') : 'Not shared with the family\'s phone.'}${o.toField ? ' · 🏠 Field team asked to follow up.' : ''}</p>
+        ${team && o.familyId && (o.rx || []).length ? '<button class="btn small" id="orem" type="button">⏰ Add medicine reminders for the family</button>' : ''}
+        ${!team && o.pharmacy && o.pharmacy !== 'dispensed' ? `<a class="btn small" href="#/dispense/${o.id}">💊 Dispense</a>` : ''}</div>`;
+    if ($('#orem')) $('#orem').addEventListener('click', async () => { const have = S.list('reminders').some((r) => r.opdId === id); if (have) return toast('Already added.'); for (const r of CL.remindersFromRx(o)) await S.save('reminders', Object.assign(r, {familyId: o.familyId})); toast('Reminders added; the family\'s phone gets them after sync.'); });
+  }
+
+  /* ---------- pharmacy ---------- */
+  function pharmacyScreen() {
+    crumbs([['Facility', '#/'], ['Pharmacy', '']]);
+    const q2 = CL.pharmacyQueue(facOpd()).sort((a, b) => (a.date + a.updatedAt < b.date + b.updatedAt ? -1 : 1));
+    const done = facOpd().filter((o) => o.givenOn === C.today() && ['dispensed', 'partial'].includes(o.pharmacy));
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>💊 Pharmacy</h1><button class="btn small ghost" id="psync" type="button">Check for new</button></div><p class="sub">Prescriptions from the OPD, oldest first. Open one, check the quantities, and mark what you gave.</p>
+      <div class="list">${q2.map((o) => `<a class="item" href="#/dispense/${o.id}"><span class="ic">💊</span><span class="grow"><b>${esc(o.patient.name)} · ${esc(o.patient.sexAge || '')}</b><small>${fmt(o.date)} · ${esc(o.doctor || '')} · ${(o.rx || []).map((l) => esc(SK.item(l.itemId).name.split(' ').slice(0, 2).join(' '))).join(', ')}</small></span><span class="end"><span class="pill warn">${o.pharmacy === 'partial' ? 'part given' : 'waiting'}</span></span></a>`).join('') || '<p class="sub">Nothing waiting.</p>'}</div></div>
+      <div class="card"><h2>Given today (${done.length})</h2><div class="list">${done.map((o) => `<a class="item" href="#/opd/${o.id}"><span class="grow"><b>${esc(o.patient.name)}</b><small>${(o.dispensed || []).map((d) => esc(SK.item(d.itemId).name) + ' × ' + d.given).join(', ')}</small></span></a>`).join('') || '<p class="sub">None yet.</p>'}</div></div>`;
+    $('#psync').addEventListener('click', async () => { await doSync(true); route(); });
+  }
+  async function dispenseScreen(id) {
+    const o = S.get('opd', id); if (!o) return notFound();
+    const store = await myStore(), mv = moves();
+    crumbs([['Pharmacy', '#/pharmacy'], [o.patient.name, '']]);
+    const prior = new Map((o.dispensed || []).map((x) => [x.itemId, x.given || 0]));
+    const rest = (o.rx || []).map((l) => Object.assign({}, l, {qty: Math.max(0, (l.qty || CL.qtyFor(l)) - (prior.get(l.itemId) || 0))}));
+    const plan = CL.dispensePlan(rest, mv, store, C.today());
+    view.innerHTML = `<div class="card"><h1>💊 ${esc(o.patient.name)}</h1><p class="sub">${esc([o.patient.sexAge, o.patient.village].filter(Boolean).join(' · '))} · prescribed by ${esc(o.doctor || '')} on ${fmt(o.date)} · from ${esc(store.name)}</p>
+      ${o.advice ? `<p class="sub">Doctor's advice: ${esc(o.advice)}</p>` : ''}
+      <table class="vtable"><tr><th>Medicine</th><th>How to take</th><th>To give</th><th>In stock</th><th>Given now</th></tr>
+      ${rest.map((l, i) => { const p = plan.lines[i], soh = sohOf(store, l.itemId), b = SK.batches(mv, store.id).find((x) => x.itemId === l.itemId && !(x.expiry && x.expiry < C.today()));
+        return `<tr><td><b>${esc(SK.item(l.itemId).name)}</b>${prior.get(l.itemId) ? `<br><small>${prior.get(l.itemId)} given earlier</small>` : ''}</td><td>${rxText(l)}</td><td>${l.qty}</td><td>${soh}${b && b.expiry ? `<br><small>batch ${esc(b.batch || '-')} · exp ${fmt(b.expiry)}</small>` : ''}${p.noStock ? ' <span class="pill red">short</span>' : ''}</td>
+        <td><input class="dq" data-i="${i}" type="number" min="0" max="${l.qty}" value="${p.give}" style="width:5em"></td></tr>`; }).join('')}</table>
+      <p class="sub">Earliest-expiring batches are given first. Give less if the stock is short or the patient takes part now; the rest stays waiting.</p>
+      <div class="row"><button class="btn" id="dgive" type="button">✓ Mark given</button><button class="btn ghost" id="dnone" type="button">Patient did not collect</button><a class="btn ghost" href="#/opd/${o.id}">Full visit</a></div></div>`;
+    $('#dgive').addEventListener('click', async () => {
+      const giv = $$('.dq').map((x) => +x.value || 0);
+      const p = CL.dispensePlan(rest, moves(), store, C.today(), giv);
+      for (const m of CL.dispenseMoves(p, store, o, C.today())) await saveMove(m);
+      const dispensed = (o.rx || []).map((l, i) => ({itemId: l.itemId, want: l.qty || CL.qtyFor(l), given: (prior.get(l.itemId) || 0) + p.lines[i].give}));
+      const short = dispensed.filter((d) => d.given < d.want).map((d) => ({itemId: d.itemId, qty: d.want - d.given}));
+      await S.save('opd', {id, dispensed, short, pharmacy: short.length ? 'partial' : 'dispensed', givenOn: C.today(), givenBy: (scope().name || '') + (scope().role ? ' (' + scope().role + ')' : '')});
+      toast(short.length ? 'Saved. Not all given: it stays in the queue.' : 'Given.'); doSync(false); go('#/pharmacy');
+    });
+    $('#dnone').addEventListener('click', async () => { await S.save('opd', {id, pharmacy: 'not_collected'}); toast('Marked not collected.'); go('#/pharmacy'); });
+  }
+
+  /* ---------- laboratory ---------- */
+  function labScreen() {
+    crumbs([['Facility', '#/'], ['Laboratory', '']]);
+    const queue = CL.labQueue(facOpd().filter((x) => x.date >= C.addDays(C.today(), -7)), S.list('labs'));
+    const today = S.list('labs').filter((l) => l.facilityId === scope().facilityId && l.date === C.today());
+    const inp = (t, key) => t.kind === 'num' ? `<input class="lv" data-k="${key}" type="number" step="0.1" placeholder="${esc(t.unit)}" style="width:6em">` : t.kind === 'posneg' ? `<select class="lv" data-k="${key}"><option value="">-</option><option>Negative</option><option>Positive</option><option>Invalid</option></select>` : `<input class="lv" data-k="${key}" placeholder="result">`;
+    view.innerHTML = `<div class="card"><h1>🧪 Laboratory</h1><p class="sub">Tests ordered in the OPD in the last 7 days. Each result uses one test kit / strip from stock. Positive malaria, dengue and TB samples are flagged for IHIP reporting.</p>
+      <table class="vtable">${queue.map((x, i) => { const t = CL.test(x.testId); return `<tr><td><b>${esc(x.opd.patient.name)}</b><br><small>${esc(x.opd.patient.sexAge || '')} · ${fmt(x.opd.date)}</small></td><td>${esc(t.name)}${t.confidential ? ' <span class="pill">confidential</span>' : ''}</td><td>${inp(t, i)}</td><td><button class="btn small" data-lsave="${i}">Save</button></td></tr>`; }).join('') || '<tr><td class="sub">Nothing waiting.</td></tr>'}</table></div>
+      <div class="card"><h2>Walk-in test</h2><div class="row"><input id="wname" class="grow" placeholder="Name"><input id="wage" placeholder="Age / sex" style="width:7em"><select id="wtest">${CL.LAB_TESTS.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><input id="wval" placeholder="Result" style="width:8em"><button class="btn small" id="wsave" type="button">Save</button></div></div>
+      <div class="card"><h2>Done today (${today.length})</h2><table class="vtable">${today.map((l) => `<tr><td>${esc(l.patientName)}</td><td>${esc(CL.test(l.testId).name)}</td><td>${esc(l.value)} ${esc(l.unit || '')}${l.flag ? ` <span class="pill ${l.flag === 'positive' ? 'red' : 'warn'}">${esc(l.flag)}</span>` : ''}${l.flag === 'positive' && CL.test(l.testId).notify ? ' <span class="pill red">notify IHIP</span>' : ''}</td></tr>`).join('') || '<tr><td class="sub">None.</td></tr>'}</table></div>`;
+    const save = async (opd, testId, value, name) => {
+      if (value === '' || value == null) return toast('Enter the result.');
+      const store = await myStore(), t = CL.test(testId);
+      const l = await S.save('labs', {facilityId: scope().facilityId, opdId: opd ? opd.id : null, personId: opd ? opd.personId || null : null, patientName: name, testId, value, unit: t.unit || '', flag: CL.flag(testId, value), date: C.today(), by: scope().name || ''});
+      const rm = CL.reagentMoves(testId, moves(), store, l.id, C.today());
+      for (const m of rm) await saveMove(m);
+      toast(t.reagent && !rm.length ? 'Saved. No test kit in stock: record the receipt in Stock.' : 'Saved.'); doSync(false); route();
+    };
+    $$('[data-lsave]').forEach((b) => b.addEventListener('click', () => { const x = queue[+b.dataset.lsave]; save(x.opd, x.testId, $(`.lv[data-k="${b.dataset.lsave}"]`).value, x.opd.patient.name); }));
+    $('#wsave').addEventListener('click', () => { if (!$('#wname').value.trim()) return toast('Give the name.'); save(null, $('#wtest').value, $('#wval').value.trim(), $('#wname').value.trim() + ($('#wage').value ? ' (' + $('#wage').value.trim() + ')' : '')); });
+  }
+
+  /* ---------- stock and utilisation ---------- */
+  async function clinicStockScreen() {
+    crumbs([['Facility', '#/'], ['Stock', '']]);
+    const st = await myStore(), mv = moves(), rows = SK.storeStatus(st, mv, C.today());
+    const month = q('month') || C.today().slice(0, 7), from = month + '-01', to = C.addDays(C.addDays(from, 32).slice(0, 7) + '-01', -1);
+    const ut = CL.utilisation(mv, st, from, to);
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>📦 ${esc(st.name)}</h1><a class="btn" href="#/store/${st.id}">Receive / issue / correct stock</a></div>
+      <p class="sub">Stock on hand is worked out from every receipt, dispensing, lab test and issue. ${rows.filter((r) => r.state === 'stockout').length} out of stock · ${rows.filter((r) => r.state === 'low').length} low · ${rows.filter((r) => r.expiringSoon).length} expiring within 90 days.</p>
+      <table class="vtable"><tr><th>Item</th><th>In stock</th><th>Use / month</th><th>Months left</th><th>Next expiry</th><th></th></tr>${rows.map((r) => `<tr><td>${esc(r.item.name)}</td><td>${r.soh} ${esc(r.item.unit)}${r.inTransit ? ` <small>(+${r.inTransit} coming)</small>` : ''}</td><td>${r.amc}</td><td>${r.mos ?? '-'}</td><td>${r.nextExpiry ? fmt(r.nextExpiry) : '-'}${r.expiringSoon ? ` <span class="pill warn">${r.expiringSoon} soon</span>` : ''}</td><td>${r.state === 'stockout' ? '<span class="pill red">out</span>' : r.state === 'low' ? '<span class="pill warn">low</span>' : ''}</td></tr>`).join('') || '<tr><td class="sub">No stock recorded yet: tap "Receive".</td></tr>'}</table></div>
+      <div class="card"><div class="row sb"><h2>Utilisation</h2><input id="umonth" type="month" value="${month}"></div><table class="vtable"><tr><th>Item</th><th>Opening</th><th>Received</th><th>Dispensed / used</th><th>Issued</th><th>Expired / lost</th><th>Closing</th></tr>
+      ${ut.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.opening}</td><td>${x.received}</td><td><b>${x.used}</b></td><td>${x.issued}</td><td>${x.lost}</td><td>${x.closing}</td></tr>`).join('') || '<tr><td class="sub">No movement this month.</td></tr>'}</table><button class="btn small ghost" onclick="window.print()">🖨 Print</button></div>`;
+    $('#umonth').addEventListener('change', () => go('#/stock?month=' + $('#umonth').value));
+  }
+
+  /* ---------- daily report ---------- */
+  function reportHtml(r, name) {
+    const t = (rows, head) => rows.length ? `<table class="vtable"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table>` : '<p class="sub">None.</p>';
+    return `<div class="card"><h1>📊 Daily report: ${esc(name || '')}</h1><p class="sub">${fmt(r.date)}</p>
+      <div class="grid2"><div class="stat"><b>${r.opd.total}</b><span>OPD (${r.opd.newCases} new, ${r.opd.followUp} follow-up)</span></div><div class="stat"><b>${r.opd.male} / ${r.opd.female}</b><span>male / female</span></div><div class="stat"><b>${r.opd.under5} / ${r.opd.over60}</b><span>under 5 / 60 and over</span></div><div class="stat"><b>${r.prescriptions}</b><span>prescriptions</span></div><div class="stat"><b>${r.labTotal}</b><span>lab tests</span></div><div class="stat"><b>${r.opd.referred}</b><span>referred</span></div><div class="stat"><b>${r.consults.received} / ${r.consults.answered}</b><span>field consultations in / answered</span></div><div class="stat"><b>${r.opd.toField + r.consults.toField}</b><span>sent to the field team</span></div></div></div>
+      <div class="card"><h2>Diagnosis groups</h2>${t(r.diagnoses.map((d) => `<tr><td>${esc(d.label)}${d.notify ? ' <span class="pill red">IHIP</span>' : ''}</td><td>${d.n}</td></tr>`), ['Group', 'Cases'])}</div>
+      <div class="card"><h2>Medicines dispensed</h2>${t(r.dispensed.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.qty} ${esc(x.unit)}</td></tr>`), ['Item', 'Quantity'])}
+        <h2>Prescribed, not yet given (stock short or given in part)</h2>${t(r.shortages.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.qty}</td></tr>`), ['Item', 'Short'])}</div>
+      <div class="card"><h2>Laboratory</h2>${t(r.lab.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.done}</td><td>${x.positive}</td><td>${x.abnormal}</td></tr>`), ['Test', 'Done', 'Positive', 'Abnormal'])}</div>
+      <div class="card"><h2>Stock to act on</h2>${t(r.stock.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.soh}</td><td>${x.state === 'stockout' ? '<span class="pill red">out</span>' : x.state === 'low' ? '<span class="pill warn">low</span>' : ''}${x.expiringSoon ? ` <span class="pill warn">${x.expiringSoon} expire by ${fmt(x.nextExpiry)}</span>` : ''}${x.expired ? ` <span class="pill red">${x.expired} expired</span>` : ''}</td></tr>`), ['Item', 'In stock', ''])}
+        <h2>Received today</h2>${t(r.received.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.qty}</td></tr>`), ['Item', 'Quantity'])}</div>`;
+  }
+  function dailyScreen() {
+    const u = scope(), on = q('date') || C.today();
+    crumbs([['Facility', '#/'], ['Daily report', '']]);
+    const r = CL.dailyReport({opd: S.list('opd'), labs: S.list('labs'), stores: S.list('stores'), moves: moves(), consults: S.list('consults')}, u.facilityId, on);
+    const sent = S.get('facreports', 'fr_' + u.facilityId + '_' + on);
+    view.innerHTML = `<div class="card"><div class="row"><input id="rdate" type="date" value="${on}"><button class="btn" id="rsub" type="button">${sent ? 'Send again (updated)' : 'Send to the district'}</button><button class="btn ghost" onclick="window.print()">🖨 Print</button></div>${sent ? `<p class="sub">Sent ${esc(new Date(sent.sentAt).toLocaleString())}</p>` : ''}</div>${reportHtml(r, u.facilityName)}`;
+    $('#rdate').addEventListener('change', () => go('#/daily?date=' + $('#rdate').value));
+    $('#rsub').addEventListener('click', async () => { await S.save('facreports', {id: 'fr_' + u.facilityId + '_' + on, facilityId: u.facilityId, facilityName: u.facilityName || '', date: on, report: r, sentBy: u.name || '', sentAt: new Date().toISOString()}); toast('Sent to the district (after sync).'); doSync(false); route(); });
+  }
+  /** Team / district: the facilities' daily reports. */
+  function facReportsScreen() {
+    crumbs([['Home', '#/'], ['Facility daily reports', '']]);
+    const all = S.list('facreports').sort((a, b) => (a.date < b.date ? 1 : -1));
+    const open = q('id') && S.get('facreports', q('id'));
+    if (open) { view.innerHTML = reportHtml(open.report, open.facilityName) + `<div class="card"><p class="sub">Sent by ${esc(open.sentBy || '')}</p><button class="btn ghost" onclick="window.print()">🖨 Print</button></div>`; return; }
+    view.innerHTML = `<div class="card"><h1>🏥 Facility daily reports</h1><div class="list">${all.map((x) => `<a class="item" href="#/facreports?id=${x.id}"><span class="ic">📊</span><span class="grow"><b>${esc(x.facilityName)} · ${fmt(x.date)}</b><small>OPD ${x.report.opd.total} · lab ${x.report.labTotal} · ${x.report.shortages.length} item(s) short · ${x.report.stock.filter((s) => s.state === 'stockout').length} out of stock</small></span>${x.report.diagnoses.some((d) => d.notify) ? '<span class="end"><span class="pill red">IHIP</span></span>' : ''}</a>`).join('') || '<p class="sub">None yet. Facilities send them from their phone (Doctor / ANM mode → Daily report).</p>'}</div></div>`;
+  }
+  /** Team: a person's visits to facilities. */
+  function opdCard(p) {
+    const os = S.list('opd').filter((o) => o.personId === p.id && !o.deleted).sort((a, b) => (a.date < b.date ? 1 : -1));
+    return os.length ? `<div class="card"><h2>🏥 Facility visits (${os.length})</h2><div class="list">${os.slice(0, 6).map((o) => `<a class="item" href="#/opd/${o.id}"><span class="ic">🩺</span><span class="grow"><b>${esc(o.facilityName || '')} · ${fmt(o.date)}</b><small>${esc(o.diagnosis || '')} · ${(o.rx || []).map((l) => esc(SK.item(l.itemId).name)).join(', ')}</small></span><span class="end">${o.pharmacy ? `<span class="pill ${o.pharmacy === 'dispensed' ? 'ok' : 'warn'}">${esc(o.pharmacy)}</span>` : ''}</span></a>`).join('')}</div></div>` : '';
+  }
+
+  /* ---------- family: My medicines (the Dawai Dost way) ---------- */
+  /** New shared prescriptions become reminders on the family's phone by themselves (they can be stopped). */
+  async function rxReminders() {
+    const u = scope(); if (useMode() !== 'family' || !u.familyId) return 0;
+    const have = new Set(S.list('reminders').filter((r) => r.opdId).map((r) => r.opdId)), skip = new Set(u.rxSkip || []);
+    let n = 0;
+    for (const o of S.list('opd').filter((x) => x.familyId === u.familyId && !have.has(x.id) && !skip.has(x.id) && C.addDays(x.date, 60) >= C.today())) {
+      for (const r of CL.remindersFromRx(o)) { await S.save('reminders', Object.assign(r, {familyId: u.familyId})); n++; }
+    }
+    if (n) { toast('New prescription: medicine reminders set.'); scheduleReminders(); }
+    return n;
+  }
+  function medsScreen() {
+    const u = scope();
+    crumbs([['Home', '#/'], ['My medicines', '']]);
+    const os = S.list('opd').filter((o) => o.familyId === u.familyId).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const rems = S.list('reminders').filter((r) => r.familyId === u.familyId && r.kind === 'medicine' && !r.deleted);
+    const last7 = [...Array(7)].map((_, i) => C.addDays(C.today(), -i)).reverse();
+    const taken = (r) => last7.map((d) => { const due = EN.dueOn(r, d) ? (r.times || []).length : 0, got = ((r.log || {})[d] || []).length; return due ? (got >= due ? '✅' : got ? '🟡' : '❌') : '·'; }).join(' ');
+    const current = rems.filter((r) => !r.stopped && (!r.until || r.until >= C.today()));
+    view.innerHTML = `${remindersTodayCard()}<div class="card"><div class="row sb"><h1>💊 My medicines</h1><button class="btn small ghost" id="speak" type="button">🔊 Read aloud</button></div>
+      <p class="sub">From the doctor's prescriptions. Reminders ring at the times below; tap "Taken" each time. Ask the doctor before stopping any medicine.</p>
+      <table class="vtable"><tr><th>Medicine</th><th>For</th><th>Times</th><th>Until</th><th>Last 7 days</th></tr>${current.map((r) => `<tr><td><b>${esc(r.title)}</b><br><small>${esc(r.note || '')}${r.food ? ' · ' + esc(r.food) + ' food' : ''}${(SK.ITEMS.find((x) => x.name === r.title) || {}).use ? '<br>' + esc(SK.ITEMS.find((x) => x.name === r.title).use) : ''}</small></td><td>${esc(r.who || '')}</td><td>${esc((r.times || []).join(', '))}</td><td>${r.until ? fmt(r.until) : 'ongoing'}</td><td><small>${taken(r)}</small></td></tr>`).join('') || '<tr><td class="sub">No medicines now.</td></tr>'}</table>
+      <p class="sub">✅ all taken · 🟡 some · ❌ missed · · not due</p></div>
+      <div class="card"><h2>Prescriptions</h2><div class="list">${os.map((o) => { const left = CL.daysLeft(o); return `<div class="item"><span class="ic">🩺</span><span class="grow"><b>${esc(o.patient.name)} · ${esc(o.facilityName || '')} · ${fmt(o.date)}</b>
+        <small>${(o.rx || []).map((l) => { const g = (o.dispensed || []).find((d) => d.itemId === l.itemId); const lf = left.find((x) => x.itemId === l.itemId); return esc(SK.item(l.itemId).name) + ' · ' + rxText(l) + (g ? ' · given ' + g.given : ' · not given yet') + (lf && lf.left ? ' · ' + lf.left + ' days left' : ''); }).join('<br>')}</small>
+        ${o.advice ? `<small>Advice: ${esc(o.advice)}</small>` : ''}${o.followUp ? `<small>Review on ${fmt(o.followUp.date)}</small>` : ''}<small>${esc(o.doctor || '')}</small></span>
+        <span class="end">${S.list('reminders').some((r) => r.opdId === o.id) ? '<span class="pill ok">reminders on</span>' : `<button class="btn small" data-rxon="${o.id}">Turn on reminders</button>`}</span></div>`; }).join('') || '<p class="sub">Prescriptions from the PHC or sub-centre appear here when the doctor sends them to your phone.</p>'}</div></div>`;
+    bindTicks();
+    $$('[data-rxon]').forEach((b) => b.addEventListener('click', async () => { u.rxSkip = (u.rxSkip || []).filter((x) => x !== b.dataset.rxon); saveSettings(); const o = S.get('opd', b.dataset.rxon); for (const r of CL.remindersFromRx(o)) await S.save('reminders', Object.assign(r, {familyId: u.familyId})); scheduleReminders(); doSync(false); route(); }));
+    $('#speak').addEventListener('click', () => {
+      const t = EN.today(myReminders(), C.today()).filter((x) => x.r.kind === 'medicine' && !x.done);
+      const text = t.length ? t.map((x) => `${x.time}: ${x.r.title}${x.r.who ? ' for ' + x.r.who : ''}${x.r.food ? ', ' + x.r.food + ' food' : ''}.`).join(' ') : 'All medicines for today are taken.';
+      try { speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(text); s.lang = 'en-IN'; speechSynthesis.speak(s); } catch (e) { toast(text); }
+    });
+  }
+
+  /* ---------- nursing station: injections, dressings (photo before and after), other procedures ---------- */
+  function nursingScreen() {
+    const u = scope();
+    crumbs([['Facility', '#/'], ['Nursing station', '']]);
+    const today = S.list('nursing').filter((x) => x.facilityId === u.facilityId && x.date === C.today() && !x.deleted);
+    const due = S.list('nursing').filter((x) => x.facilityId === u.facilityId && x.nextOn && x.nextOn <= C.addDays(C.today(), 1) && x.nextOn >= C.addDays(C.today(), -3) && !S.list('nursing').some((y) => y.prevId === x.id));
+    const inj = facOpd().filter((o) => o.date === C.today() && (o.rx || []).some((l) => ['Vaccine'].includes(SK.item(l.itemId).cat) || /inj|vaccine/i.test(SK.item(l.itemId).name)));
+    view.innerHTML = `<div class="card"><h1>🧑‍⚕️ Nursing station</h1><div class="tiles">${Object.entries(CL.NURSING).map(([k, x]) => `<a class="tile" href="#/nurse/new?kind=${k}"><span>${x.icon}</span><b>${esc(x.label)}</b></a>`).join('')}</div></div>
+      ${inj.length ? `<div class="card"><h2>Injections / vaccines prescribed today (${inj.length})</h2><div class="list">${inj.map((o) => `<a class="item" href="#/nurse/new?kind=injection&opd=${o.id}"><span class="grow"><b>${esc(o.patient.name)}</b><small>${(o.rx || []).filter((l) => SK.item(l.itemId).cat === 'Vaccine' || /inj/i.test(SK.item(l.itemId).name)).map((l) => esc(SK.item(l.itemId).name)).join(', ')}</small></span></a>`).join('')}</div></div>` : ''}
+      ${due.length ? `<div class="card"><h2>Dressings / stitches due (${due.length})</h2><div class="list">${due.map((x) => `<a class="item" href="#/nurse/new?kind=${x.kind}&prev=${x.id}"><span class="grow"><b>${esc(x.patientName)}</b><small>${esc(CL.NURSING[x.kind].label)} · ${esc(x.woundSite || '')} · due ${fmt(x.nextOn)}</small></span></a>`).join('')}</div></div>` : ''}
+      <div class="card"><h2>Done today (${today.length})</h2><div class="list">${today.map((x) => `<a class="item" href="#/nurse/${x.id}"><span class="ic">${CL.NURSING[x.kind].icon}</span><span class="grow"><b>${esc(x.patientName)} · ${esc(CL.NURSING[x.kind].label)}</b><small>${esc([x.item && SK.item(x.item).name, x.route, x.woundSite, x.by].filter(Boolean).join(' · '))}</small></span><span class="end">${x.photoBefore ? '📷' : ''}${x.photoAfter ? '📷' : ''}</span></a>`).join('') || '<p class="sub">None yet.</p>'}</div></div>`;
+  }
+  function nurseNewScreen() {
+    const u = scope(), kind = q('kind') || 'injection', K = CL.NURSING[kind] || CL.NURSING.other, prev = q('prev') && S.get('nursing', q('prev')), opd = q('opd') && S.get('opd', q('opd'));
+    crumbs([['Nursing station', '#/nursing'], [K.label, '']]);
+    const has = (f) => K.fields.includes(f), items = SK.ITEMS.filter((x) => ['Medicine', 'Vaccine', 'Consumable'].includes(x.cat));
+    let before = null, after = null;
+    view.innerHTML = `<div class="card"><h1>${K.icon} ${esc(K.label)}</h1>
+      <div class="row"><div class="field grow"><label for="nname">Patient</label><input id="nname" value="${esc(prev ? prev.patientName : opd ? opd.patient.name : '')}"></div><div class="field"><label for="nage">Age / sex</label><input id="nage" value="${esc(prev ? prev.sexAge || '' : opd ? opd.patient.sexAge || '' : '')}" style="width:7em"></div></div>
+      ${has('item') ? `<div class="field"><label for="nitem">Medicine / vaccine</label><select id="nitem">${items.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+      ${has('route') ? `<div class="row"><div class="field"><label for="nroute">Route</label><select id="nroute">${CL.ROUTES.map((r) => `<option>${esc(r)}</option>`).join('')}</select></div><div class="field grow"><label for="nsite">Site</label><input id="nsite" placeholder="e.g. left deltoid"></div><div class="field"><label for="ndose">Dose</label><input id="ndose" style="width:7em"></div></div>` : has('dose') ? '<div class="field"><label for="ndose">Dose</label><input id="ndose"></div>' : ''}
+      ${has('testDose') ? '<label class="opt"><input type="checkbox" id="ntest"> Test dose given / sensitivity checked where required; patient observed 30 minutes after the injection</label>' : ''}
+      ${has('reaction') ? '<div class="field"><label for="nreact">Reaction (if any)</label><select id="nreact"><option>None</option><option>Local pain / swelling</option><option>Rash / itching</option><option>Faint</option><option>Anaphylaxis (treated, adrenaline given)</option></select></div>' : ''}
+      ${has('woundSite') ? `<div class="row"><div class="field grow"><label for="nwsite">Wound site</label><input id="nwsite" value="${esc(prev ? prev.woundSite || '' : '')}"></div>${has('woundType') ? `<div class="field"><label for="nwtype">Type</label><select id="nwtype">${CL.WOUND_TYPES.map((w) => `<option ${prev && prev.woundType === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></div>` : ''}${has('size') ? '<div class="field"><label for="nsize">Size (cm)</label><input id="nsize" placeholder="3 × 2" style="width:6em"></div>' : ''}</div>` : ''}
+      ${has('stitches') ? '<div class="field"><label for="nstitch">Stitches (put / removed)</label><input id="nstitch"></div>' : ''}
+      ${has('exudate') ? '<div class="field"><label for="nexu">Discharge</label><select id="nexu"><option>None</option><option>Serous</option><option>Blood-stained</option><option>Pus</option></select></div>' : ''}
+      ${has('signs') ? `<div class="field"><label>Signs</label><div class="row">${CL.WOUND_SIGNS.map((w) => `<label class="opt"><input type="checkbox" class="nsign" value="${esc(w)}"> ${esc(w)}</label>`).join('')}</div></div>` : ''}
+      ${has('material') ? '<div class="field"><label for="nmat">Dressing used</label><input id="nmat" placeholder="saline wash, povidone-iodine, gauze"></div>' : ''}
+      ${has('volume') ? '<div class="field"><label for="nvol">Volume (ml)</label><input id="nvol" type="number"></div>' : ''}
+      ${has('spo2Before') ? '<div class="row"><div class="field"><label for="nsb">SpO2 before</label><input id="nsb" type="number" style="width:5em"></div><div class="field"><label for="nsa">SpO2 after</label><input id="nsa" type="number" style="width:5em"></div></div>' : ''}
+      ${has('photoBefore') ? `<div class="row"><div class="grow">${photoField('nphb', 'Photo BEFORE (wound only, no face)')}</div><div class="grow">${photoField('npha', 'Photo AFTER')}</div></div>${prev && prev.photoAfter ? `<p class="sub">Last time (${fmt(prev.date)}):</p>${thumb(prev.photoAfter)}` : ''}` : ''}
+      ${has('nextOn') ? '<div class="field"><label for="nnext">Next dressing / suture removal on</label><input id="nnext" type="date"></div>' : ''}
+      <div class="field"><label for="nnote">Note</label><input id="nnote"></div>
+      <label class="opt"><input type="checkbox" id="ncons"> Patient agreed (and to photos, if taken)</label>
+      <div class="row"><button class="btn" id="nsave" type="button">Save</button></div></div>`;
+    bindPhoto('nphb', (p) => { before = p; }); bindPhoto('npha', (p) => { after = p; });
+    $('#nsave').addEventListener('click', async () => {
+      if (!$('#nname').value.trim()) return toast('Give the patient\'s name.');
+      if ((before || after) && !$('#ncons').checked) return toast('Tick that the patient agreed to the photos.');
+      const v = (id) => ($('#' + id) ? $('#' + id).value.trim() : undefined);
+      const rec = {facilityId: u.facilityId, kind, date: C.today(), patientName: v('nname'), sexAge: v('nage'), opdId: opd ? opd.id : prev ? prev.opdId || null : null, personId: opd ? opd.personId || null : prev ? prev.personId || null : null, prevId: prev ? prev.id : null,
+        item: v('nitem'), route: v('nroute'), site: v('nsite'), dose: v('ndose'), testDose: $('#ntest') ? $('#ntest').checked : undefined, reaction: v('nreact'), woundSite: v('nwsite'), woundType: v('nwtype'), size: v('nsize'), stitches: v('nstitch'), exudate: v('nexu'),
+        signs: $$('.nsign').filter((x) => x.checked).map((x) => x.value), material: v('nmat'), volume: v('nvol'), spo2Before: v('nsb'), spo2After: v('nsa'), photoBefore: before, photoAfter: after, nextOn: v('nnext') || null, note: v('nnote'), consent: $('#ncons').checked, by: (u.name || '') + (u.role ? ' (' + u.role + ')' : '')};
+      Object.keys(rec).forEach((k) => rec[k] === undefined && delete rec[k]);
+      const n = await S.save('nursing', rec);
+      if (rec.item && ['injection', 'nebulisation', 'iv'].includes(kind) && !(opd && (opd.dispensed || []).some((d) => d.itemId === rec.item))) { const st = await myStore(); const c = SK.consume(moves(), st, rec.item, 1, {type: 'person', id: rec.personId || 'walk-in'}, C.today(), {nursingId: n.id, reason: CL.NURSING[kind].label}); for (const m of c.moves) await saveMove(m); }
+      toast('Saved.'); doSync(false); go('#/nursing');
+    });
+  }
+  function nurseScreen(id) {
+    const x = S.get('nursing', id); if (!x) return notFound();
+    crumbs([['Nursing station', '#/nursing'], [x.patientName, '']]);
+    const chain = []; let p = x; while (p && p.prevId) { p = S.get('nursing', p.prevId); if (p) chain.push(p); }
+    view.innerHTML = `<div class="card"><h1>${CL.NURSING[x.kind].icon} ${esc(x.patientName)} · ${esc(CL.NURSING[x.kind].label)}</h1><p class="sub">${fmt(x.date)} · ${esc(x.by || '')}</p>
+      <table class="vtable">${['item', 'route', 'site', 'dose', 'reaction', 'woundSite', 'woundType', 'size', 'stitches', 'exudate', 'material', 'volume', 'spo2Before', 'spo2After', 'nextOn', 'note'].filter((k) => x[k]).map((k) => `<tr><td>${esc(k)}</td><td>${esc(k === 'item' ? SK.item(x[k]).name : k === 'nextOn' ? fmt(x[k]) : x[k])}</td></tr>`).join('')}${(x.signs || []).length ? `<tr><td>signs</td><td>${esc(x.signs.join(', '))}</td></tr>` : ''}</table>
+      <div class="row"><div><p class="sub">Before</p>${thumb(x.photoBefore) || '-'}</div><div><p class="sub">After</p>${thumb(x.photoAfter) || '-'}</div></div>
+      ${chain.length ? `<h2>Earlier dressings</h2><div class="row">${chain.map((c) => `<div><p class="sub">${fmt(c.date)}</p>${thumb(c.photoAfter || c.photoBefore) || '-'}</div>`).join('')}</div>` : ''}
+      ${x.nextOn ? `<a class="btn" href="#/nurse/new?kind=${x.kind}&prev=${x.id}">Next ${esc(CL.NURSING[x.kind].label.toLowerCase())}</a>` : ''}</div>`;
+  }
+
+  /* ---------- OT checklists ---------- */
+  function otScreen(id) {
+    const u = scope(), rec = id && id !== 'new' ? S.get('otlist', id) : null, kind = rec ? rec.kind : q('kind') || 'minor';
+    crumbs([['Facility', '#/'], ['Operation theatre', '']]);
+    if (!id) {
+      const list = S.list('otlist').filter((x) => x.facilityId === u.facilityId && !x.deleted).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
+      view.innerHTML = `<div class="card"><h1>🏥 Operation theatre</h1><p class="sub">Major OT follows the WHO Surgical Safety Checklist (sign in, time out, sign out) with pre- and post-operative checks; the minor OT / procedure room uses a short list.</p>
+        <div class="row"><a class="btn" href="#/ot/new?kind=minor">+ Minor procedure</a><a class="btn" href="#/ot/new?kind=major">+ Major surgery</a></div>
+        <div class="list">${list.map((x) => `<a class="item" href="#/ot/${x.id}"><span class="ic">${x.kind === 'major' ? '🏥' : '✂'}</span><span class="grow"><b>${esc(x.patientName)} · ${esc(x.procedure || '')}</b><small>${fmt(x.date)} · ${x.kind} · ${esc(x.surgeon || '')}</small></span><span class="end">${CL.otComplete(x) ? '<span class="pill ok">checklist complete</span>' : '<span class="pill warn">incomplete</span>'}</span></a>`).join('') || '<p class="sub">None yet.</p>'}</div></div>`;
+      return;
+    }
+    const r = rec || {kind, checks: {}};
+    view.innerHTML = `<div class="card"><h1>${kind === 'major' ? '🏥 Major surgery' : '✂ Minor procedure'}</h1>
+      <div class="row"><div class="field grow"><label for="tname">Patient</label><input id="tname" value="${esc(r.patientName || '')}"></div><div class="field"><label for="tage">Age / sex</label><input id="tage" value="${esc(r.sexAge || '')}" style="width:7em"></div></div>
+      <div class="row"><div class="field grow"><label for="tproc">Procedure</label><input id="tproc" value="${esc(r.procedure || '')}"></div><div class="field grow"><label for="tsurg">Surgeon / operator</label><input id="tsurg" value="${esc(r.surgeon || u.name || '')}"></div><div class="field grow"><label for="tanae">Anaesthesia</label><select id="tanae">${['Local', 'Spinal', 'General', 'Regional block', 'Sedation'].map((x) => `<option ${r.anaesthesia === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+      ${CL.otLists(kind).map((k) => `<div class="card"><h2>${esc(CL.OT[k].label)}</h2>${CL.OT[k].items.map((it, i) => `<label class="opt"><input type="checkbox" class="tck" data-k="${k}" data-i="${i}" ${((r.checks || {})[k] || [])[i] ? 'checked' : ''}> ${esc(it)}</label>`).join('')}</div>`).join('')}
+      <div class="field"><label for="tnote">Notes (findings, complications, blood loss)</label><input id="tnote" value="${esc(r.note || '')}"></div>
+      <div class="row"><button class="btn" id="tsave" type="button">Save</button></div></div>`;
+    $('#tsave').addEventListener('click', async () => {
+      if (!$('#tname').value.trim()) return toast('Give the patient\'s name.');
+      const checks = {}; for (const k of CL.otLists(kind)) checks[k] = CL.OT[k].items.map((_, i) => !!($(`.tck[data-k="${k}"][data-i="${i}"]`) || {}).checked);
+      const x = await S.save('otlist', {id: rec ? rec.id : undefined, facilityId: u.facilityId, kind, date: rec ? rec.date : C.today(), patientName: $('#tname').value.trim(), sexAge: $('#tage').value.trim(), procedure: $('#tproc').value.trim(), surgeon: $('#tsurg').value.trim(), anaesthesia: $('#tanae').value, checks, note: $('#tnote').value.trim(), by: u.name || ''});
+      toast(CL.otComplete(x) ? 'Saved: checklist complete.' : 'Saved. Some checks are still open.'); doSync(false); go('#/ot');
+    });
+  }
+
+  /* ---------- monthly facility checklist (MO / nursing officer) ---------- */
+  function facCheckScreen() {
+    const u = scope(), month = q('month') || C.today().slice(0, 7), id = 'fc_' + u.facilityId + '_' + month, rec = S.get('faccheck', id) || {answers: {}};
+    crumbs([['Facility', '#/'], ['Monthly facility checklist', '']]);
+    const sc = CL.facilityScore(rec.answers);
+    const hist = S.list('faccheck').filter((x) => x.facilityId === u.facilityId).sort((a, b) => (a.month < b.month ? 1 : -1)).slice(0, 6);
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>✅ Facility checklist</h1><input id="fmonth" type="month" value="${month}"></div>
+      <p class="sub">Filled once a month by the MO or nursing officer. Themes follow Kayakalp, NQAS and IPHS 2022 (a summary: use the official toolkits for assessment and certification). Yes = 2, partly = 1, no = 0.</p>
+      ${sc.overall != null ? `<p><b>Score: ${sc.overall}%</b></p>` : ''}${hist.length > 1 ? `<p class="sub">Earlier: ${hist.map((h) => esc(h.month) + ' ' + (CL.facilityScore(h.answers).overall ?? '-') + '%').join(' · ')}</p>` : ''}</div>
+      ${CL.FACILITY_CHECKS.map(([name, items], si) => `<div class="card"><h2>${esc(name)}${sc.sections[si].score != null ? ` <span class="pill ${sc.sections[si].score >= 80 ? 'ok' : sc.sections[si].score >= 50 ? 'warn' : 'red'}">${sc.sections[si].score}%</span>` : ''}</h2>
+        <table class="vtable">${items.map((it, i) => { const k = si + '.' + i, a = rec.answers[k]; return `<tr><td>${esc(it)}</td><td>${['yes', 'partly', 'no'].map((x) => `<label class="opt"><input type="radio" name="f${k.replace('.', '_')}" value="${x}" data-k="${k}" ${a === x ? 'checked' : ''}> ${x}</label>`).join(' ')}</td></tr>`; }).join('')}</table></div>`).join('')}
+      <div class="card"><div class="field"><label for="fact">Actions planned for the gaps</label><textarea id="fact" rows="3">${esc(rec.actions || '')}</textarea></div><div class="row"><button class="btn" id="fsave" type="button">Save</button></div></div>`;
+    $('#fmonth').addEventListener('change', () => go('#/faccheck?month=' + $('#fmonth').value));
+    $('#fsave').addEventListener('click', async () => {
+      const answers = {}; $$('input[type=radio][data-k]').filter((x) => x.checked).forEach((x) => { answers[x.dataset.k] = x.value; });
+      await S.save('faccheck', {id, facilityId: u.facilityId, facilityName: u.facilityName || '', month, answers, actions: $('#fact').value.trim(), by: (u.name || '') + (u.role ? ' (' + u.role + ')' : ''), date: C.today()});
+      toast('Saved.'); doSync(false); route();
+    });
+  }
+
   /* ---------- how this phone is used: team, shop counter, family or department ---------- */
   function useHome() {
     crumbs([]);
     const m = useMode();
     if (scope().join && scope().join.status === 'pending' && (!checkJoin.at || Date.now() - checkJoin.at > 120e3)) { checkJoin.at = Date.now(); checkJoin(false); }
     const r = m === 'shop' ? shopHome() : m === 'agency' ? agencyHome() : m === 'clinic' ? clinicHome() : familyHome();
-    if (m === 'family' && scope().familyId) { view.insertAdjacentHTML('afterbegin', remindersTodayCard()); bindTicks(); }
+    if (m === 'family' && scope().familyId) { view.insertAdjacentHTML('afterbegin', remindersTodayCard()); bindTicks(); rxReminders().then((n) => { if (n && location.hash.replace(/^#\/?/, '') === '') route(); }); }
     if (m === 'shop' && scope().shopId) view.insertAdjacentHTML('beforeend', standingCard(EN.standing(EN.shopEvents(shopData(scope().shopId)), 'shop', gifts(), S.list('rewards').filter((x) => x.shopId === scope().shopId)), '#/points'));
     if ($('#jcheck')) $('#jcheck').addEventListener('click', () => checkJoin(true));
     return r;
@@ -2807,7 +3169,10 @@
       if (m === 'family') Object.assign(R, {reminders: remindersScreen, buy: buyScreen, pantry: () => pantryScreen(settings.use.familyId), meal: () => mealScreen(settings.use.familyId), report: reportScreen, request: requestScreen, shops: shopsScreen, order: () => orderScreen(p[1]), mine: mineScreen});
       if (m === 'shop' && settings.use.shopId) Object.assign(R, {buy: buyScreen, orders: shopOrdersScreen, catalog: catalogScreen, credit: creditScreen, sales: salesScreen, poster: posterScreen, shopinfo: shopInfoScreen});
       if (m === 'agency' && settings.use.agency) R.fix = () => fixScreen(p[1]);
-      if (m === 'clinic' && settings.use.facilityId) Object.assign(R, {consult: () => consultScreen(p[1]), consultask: consultAskScreen});
+      if (m === 'clinic' && settings.use.facilityId) Object.assign(R, {consult: () => consultScreen(p[1]), consultask: consultAskScreen, opd: () => (p[1] === 'new' ? opdNewScreen() : p[1] ? opdScreen(p[1]) : opdListScreen()),
+        pharmacy: pharmacyScreen, dispense: () => dispenseScreen(p[1]), lab: labScreen, stock: clinicStockScreen, store: () => storeScreen(p[1]), daily: dailyScreen,
+        nursing: nursingScreen, nurse: () => (p[1] === 'new' ? nurseNewScreen() : nurseScreen(p[1])), ot: () => otScreen(p[1]), faccheck: facCheckScreen});
+      if (m === 'family') R.meds = medsScreen;
       $('#who').textContent = m === 'shop' ? 'Shop' : m === 'agency' ? 'Department' : m === 'clinic' ? (settings.use.facilityName || 'Clinic') : 'Family';
       return R[p[0]] ? R[p[0]]() : useHome();
     }
@@ -2835,6 +3200,8 @@
       case 'sitetypes': return sitetypesScreen();
       case 'placefind': return placeFindScreen();
       case 'inbox': return inboxScreen();
+      case 'opd': return opdScreen(p[1]);
+      case 'facreports': return facReportsScreen();
       case 'reminders': return remindersScreen();
       case 'points': return pointsScreen();
       case 'consult': return p[1] === 'new' ? consultNewScreen() : consultScreen(p[1]);

@@ -58,6 +58,8 @@ function accept(list, device, scope) {
   for (const r0 of list) {
     if (!r0 || typeof r0.id !== 'string' || typeof r0.col !== 'string' || !(r0.rev >= 1)) continue;
     const cur = records.get(r0.id);
+    // a facility visit of a person with a CareGrid card: link it to the family so their phone gets the prescription
+    if (r0 && r0.col === 'opd' && r0.personId && !r0.familyId) { const pe = records.get(r0.personId); if (pe && pe.rec.col === 'people' && pe.rec.familyId) r0.familyId = pe.rec.familyId; }
     const r = CM.writable(scope, r0, cur || null, device);
     if (!r || (cur && !better(r, cur.rec))) continue;
     const x = {seq: ++seq, at: new Date().toISOString(), from: device, rec: r};

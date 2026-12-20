@@ -68,7 +68,7 @@ The server enforces these rules (`www/js/community.js`), whatever a phone sends.
 The old shared `LIMITED_TOKENS` still work (upload food records only) but move those phones to their own tokens.
 
 ### Doctor / ANM phones (clinic mode)
-- A clinic phone reads and writes only `consults` and `messages` for its own facility, plus the gift list (`config`).
+- A clinic phone reads and writes only its own facility's `consults`, `messages`, `opd`, `labs`, `stores`, `stockmoves` (add only; a pending delivery can be marked received), `facreports`, `nursing`, `otlist` and `faccheck`, plus the gift list (`config`). A family phone receives an OPD visit only as the prescription, advice and review date (no diagnosis, vitals or lab tests), and only when the doctor ticked "send to the family".
 - On a consultation it can change only the reply fields: advice, action, date, referral, medicines, doctor, follow-up date and what to check. It cannot change the patient, the question, or whether a follow-up was done.
 - Messages it sends are always marked as from the clinic.
 - It can start only "please visit at home" requests.

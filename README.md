@@ -2,6 +2,8 @@
 
 [![Test](https://github.com/epipulse/care_gride_v2/actions/workflows/test.yml/badge.svg)](https://github.com/epipulse/care_gride_v2/actions/workflows/test.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**Website:** [epipulse.github.io/care_gride_v2](https://epipulse.github.io/care_gride_v2/): the One Health idea, an interactive system map, a guide for each role, devices and network, install, and drone capture (source in `site/`).
+
 CareGrid divides a field area into **grids of 50-100 houses**. Each grid has a GPS centre, one field staff member and a volunteer.
 For each grid the app maps:
 - **Houses**, with their housing environment.

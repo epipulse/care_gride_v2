@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid: One Health surveillance, house by house</title>
+<meta name="description" content="CareGrid is an open-source, offline-first One Health surveillance system: people, animals and the environment, mapped grid by grid, linked to the sub-centre and PHC.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <span class="pill">Open source · offline first · Android, tablet and PC</span>
+      <h1>One Health surveillance, house by house, grid by grid.</h1>
+      <p class="lead">CareGrid joins what happens to <b>people</b>, <b>animals</b> and the <b>environment</b> in a neighbourhood, and links it to the <b>sub-centre and PHC</b>, so a fever, a dog bite or a pool of stagnant water is seen, checked and acted on within days.</p>
+      <a class="btn" href="#map">Explore the system map ↓</a><a class="btn ghost" href="install.html">Install for your role</a><a class="btn ghost" href="deploy.html">Devices and network</a>
+    </div>
+    <svg class="venn" viewBox="0 0 400 360" role="img" aria-label="People, animals and environment overlap in One Health">
+      <circle cx="140" cy="140" r="105" fill="#2563eb" fill-opacity=".16" stroke="#2563eb"/>
+      <circle cx="260" cy="140" r="105" fill="#b45309" fill-opacity=".16" stroke="#b45309"/>
+      <circle cx="200" cy="240" r="105" fill="#15803d" fill-opacity=".16" stroke="#15803d"/>
+      <text x="95" y="105" font-size="17" font-weight="700" fill="#1e3a8a">People</text>
+      <text x="255" y="105" font-size="17" font-weight="700" fill="#78350f">Animals</text>
+      <text x="152" y="305" font-size="17" font-weight="700" fill="#14532d">Environment</text>
+      <text x="200" y="178" font-size="14" text-anchor="middle" font-weight="700">One grid</text>
+      <text x="200" y="196" font-size="11.5" text-anchor="middle" fill="#334155">~70 houses</text>
+      <text x="80" y="160" font-size="11" fill="#334155">fever · BP · pregnancy</text>
+      <text x="262" y="160" font-size="11" fill="#334155">bites · sick livestock</text>
+      <text x="148" y="272" font-size="11" fill="#334155">breeding · water · food</text>
+    </svg>
+  </section>
+
+  <section class="reveal">
+    <h2>The problem</h2>
+    <div class="grid">
+      <div class="card"><div class="ic">🧩</div><h3>Signals are scattered</h3><p class="sub">The fever is in the PHC register, the mosquito breeding is in a municipal notebook, the dog bite never reaches the vet, the dead poultry nobody writes down.</p></div>
+      <div class="card"><div class="ic">⏳</div><h3>They arrive late</h3><p class="sub">Paper registers are added up weekly or monthly. An outbreak has started by the time anyone sees the pattern.</p></div>
+      <div class="card"><div class="ic">🔁</div><h3>The loop is not closed</h3><p class="sub">A doctor wants a patient checked at home; a family needs a refill; a department fixes a drain. Nobody tells the others.</p></div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <h2>The idea</h2>
+    <div class="grid">
+      <div class="card"><div class="ic">🗺</div><h3>1. Divide the area into grids</h3><p class="sub">Each grid of about 70 houses has a field worker and a local volunteer who know every house, shop, school, workplace, water source and breeding spot.</p></div>
+      <div class="card"><div class="ic">📱</div><h3>2. Everyone reports from their own phone</h3><p class="sub">Families, shops and departments each get a small, safe view of the same system. Reports earn points once checked.</p></div>
+      <div class="card"><div class="ic">🏥</div><h3>3. The facility is part of the grid</h3><p class="sub">OPD, pharmacy, lab and nursing at the sub-centre and PHC run on the same records: prescriptions reach families as reminders, follow-ups reach field workers.</p></div>
+      <div class="card"><div class="ic">📡</div><h3>4. Works without signal</h3><p class="sub">Everything is saved on the device first and synced when there is a network, through one server you own. No Firebase, no cloud lock-in.</p></div>
+      <div class="card"><div class="ic">🤖</div><h3>5. AI helps, people decide</h3><p class="sub">A local AI reads bills, meal and breeding-site photos; drones and walk-through video find candidate sites. A person always confirms.</p></div>
+      <div class="card"><div class="ic">🔒</div><h3>6. Privacy by design</h3><p class="sub">No Aadhaar. Families see only their prescriptions, never diagnoses. Departments never see who reported. Employers see only fitness.</p></div>
+    </div>
+  </section>
+
+  <section id="map" class="reveal">
+    <h2>The system map</h2>
+    <p class="sub">Hover over a part to see its role; click it for how to install and use it, and common problems. Pick a story to see how the data travels.</p>
+    <div class="legend" id="legend"></div>
+    <div style="margin:6px 0 10px" id="stories"></div>
+    <p id="storytext" class="ok" hidden></p>
+    <div class="mapwrap"><svg id="sysmap" viewBox="0 0 1000 660" role="img" aria-label="CareGrid system map"></svg><div id="tip"></div></div>
+  </section>
+
+  <section class="reveal">
+    <h2>All the parts</h2>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <section class="reveal">
+    <h2>How the data moves</h2>
+    <div class="grid">
+      <div class="card"><h3>📱 On the device first</h3><p class="sub">Every phone, tablet and PC keeps its own copy in the browser's database (IndexedDB). It works for days without a network.</p></div>
+      <div class="card"><h3>🔄 Sync through one server</h3><p class="sub">When online, the device sends what changed and receives what it is allowed to see. The newest edit wins; the server keeps history and daily snapshots.</p></div>
+      <div class="card"><h3>🔑 Each device its own key</h3><p class="sub">The team shares a team token; every family, shop, department and facility device gets its own token after the team or the admin approves it. Rules on the server decide what each one may send and read.</p></div>
+      <div class="card"><h3>🌐 Reached through a tunnel</h3><p class="sub">The server sits in the office on a Windows PC. Cloudflare Tunnel gives it an https address without opening the office router.</p></div>
+    </div>
+    <p><a class="btn" href="deploy.html">Devices, network and logistics for each stakeholder →</a></p>
+  </section>
+</main>
+<script src="roles.js"></script>
+<script src="nav.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

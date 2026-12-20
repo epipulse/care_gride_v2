@@ -339,3 +339,22 @@ One app, four uses (Settings → How this phone is used). Each phone connects by
 - Both sides can send messages within a consultation.
 - This follows the Telemedicine Practice Guidelines 2020: the doctor advises the health worker who is with the patient. Emergencies are referred (108), not managed by message.
 - Joining: a doctor or ANM asks to join from their phone. The volunteer calls the facility to confirm who they are, then approves them for that facility in the inbox. A clinic phone sees only consultations sent to its facility.
+
+## 12. Sub-centre / PHC: OPD, pharmacy, laboratory, nursing, OT, stock and daily report (`clinic.js`)
+
+A facility phone, tablet or PC (Doctor / ANM mode, set up from the admin page with the facility) has these screens:
+
+| Screen | Who | What happens |
+|---|---|---|
+| New patient (OPD) | MO, CHO, ANM | Scan the CareGrid card or type name, age / sex, village. Complaints, vitals, diagnosis group (for the report), prescription (dose × frequency × days, the quantity is worked out and the pharmacy stock is shown), lab tests, advice, review date, referral. "Send to the family's phone" (on by default) and "ask the field team to check at home". |
+| Pharmacy | Pharmacist | The queue shows the patient's name and the prescription. Per medicine: to give, in stock (with batch and expiry), **given now** (editable). "Mark given" takes stock from the earliest-expiring batch. A part-given prescription stays in the queue with what is left. |
+| Laboratory | Lab technician | Tests ordered in the OPD, plus walk-ins. Each result uses one kit / strip from stock. Positive malaria, dengue, typhoid and TB results are flagged "notify IHIP". HIV is marked confidential. |
+| Nursing station | Staff nurse / nursing officer | Injections (route, site, reaction), dressings with a **photo before and after** (wound only, no face, with consent), suturing, nebulisation, IV. A next-dressing date puts the patient on the "due" list; the earlier photos are shown side by side. Injections not dispensed by the pharmacy are taken from stock. |
+| Operation theatre | Surgeon, OT nurse | Minor: a short safety list. Major: pre-op, the WHO Surgical Safety Checklist (sign in, time out, sign out) and post-op. Each record shows "complete" or "incomplete". |
+| Monthly facility checklist | MO or nursing officer | About 45 items in 8 areas following Kayakalp, NQAS and IPHS 2022 themes (services, staff, medicines and lab, infection prevention, biomedical waste, upkeep and environment, patient rights and safety, records). Yes 2 / partly 1 / no 0; a score per area and the gaps; earlier months shown. This is a summary: use the official toolkits for assessment. |
+| Stock and utilisation | Pharmacist, MO | Stock on hand, use per month, months left, next expiry; a monthly opening / received / used / issued / lost / closing table; receive, issue and correct from the store screen. |
+| Daily report | MO | OPD by sex and age, diagnosis groups (IHIP-notifiable marked), medicines dispensed, prescribed-but-not-given, lab tally, stock to act on, consultations. "Send to the district" saves it; the team sees it under Facility reports. |
+
+**The family's phone (Dawai Dost style).** When a prescription reaches the family, the phone sets medicine reminders for every medicine given, until the course ends, with a refill reminder 3 days before the end of courses of 28 days or more and a reminder on the review date. "My medicines" shows each medicine, the times, days left and a 7-day taken / missed strip, and can read today's medicines aloud.
+
+**The field team** sees a person's facility visits on the person page, and the facility's request to check at home in the consultations list.

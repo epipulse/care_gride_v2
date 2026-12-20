@@ -147,10 +147,10 @@
 
   /* ---------- scope rules for phones (used by the sync server) ---------- */
   const FAMILY_WRITE = ['purchases', 'pantry', 'meals', 'requests', 'reports', 'orders', 'reminders', 'rewards'];
-  const FAMILY_READ = FAMILY_WRITE.concat(['shopinfo', 'shopgrade', 'catalog', 'config']);
+  const FAMILY_READ = FAMILY_WRITE.concat(['shopinfo', 'shopgrade', 'catalog', 'config', 'opd']);
   const SHOP_WRITE = ['purchases', 'catalog', 'shopinfo', 'orders', 'credit', 'rewards'];
   const SHOP_READ = SHOP_WRITE.concat(['shopgrade', 'config']);
-  const CLINIC_COLS = ['consults', 'messages'];
+  const CLINIC_COLS = ['consults', 'messages', 'opd', 'labs', 'stores', 'stockmoves', 'facreports', 'nursing', 'otlist', 'faccheck'];
   const TEAM_HIDDEN = ['credit', 'orders']; // a shop's credit book and families' orders stay between family and shop
   const PUBLIC = ['shopinfo', 'shopgrade', 'catalog', 'config'];
   const SENDS = {family: FAMILY_WRITE, shop: SHOP_WRITE, agency: ['reports'], clinic: CLINIC_COLS};
@@ -170,6 +170,7 @@
     if (scope.mode === 'team') return TEAM_HIDDEN.includes(r.col) ? null : r;
     if (scope.mode === 'family') {
       if (PUBLIC.includes(r.col)) return r;
+      if (r.col === 'opd') return r.familyId && r.familyId === scope.familyId && r.shareWithFamily !== false ? forFamily(r) : null;
       return FAMILY_READ.includes(r.col) && r.familyId && r.familyId === scope.familyId ? r : null;
     }
     if (scope.mode === 'shop') return SHOP_READ.includes(r.col) && r.shopId && r.shopId === scope.shopId ? r : null;
@@ -218,6 +219,11 @@
       if (!CLINIC_COLS.includes(r.col) || r.facilityId !== scope.facilityId) return null;
       if (r.col === 'consults' && !old && r.followUp) r = Object.assign({}, r, {followUp: {date: r.followUp.date, what: r.followUp.what, done: false}});
       if (r.col === 'messages') return old ? null : Object.assign({}, r, {from: 'clinic'});
+      if (r.col === 'stockmoves') { // a ledger: lines are added, never changed, except marking a delivery as received
+        if (!old) return r;
+        return old.facilityId === scope.facilityId && old.type === 'transfer_in' && old.pending ? bump(Object.assign({}, old, {pending: false, receivedOn: r.receivedOn || null})) : null;
+      }
+      if (r.col !== 'consults') { if (old && old.facilityId !== scope.facilityId) return null; return old ? Object.assign({}, r, {familyId: old.familyId || r.familyId || null}) : r; }
       if (!old) return r.direction === 'facility-to-field' ? r : null;
       if (old.facilityId !== scope.facilityId) return null;
       const keep = {};
@@ -235,6 +241,14 @@
     return null;
   }
 
+  /** What a family phone sees of a visit to the facility: the prescription, what was given, advice and the next date.
+      Never the diagnosis, findings or lab results (those stay with the health team). */
+  function forFamily(o) {
+    const keep = ['id', 'col', 'rev', 'updatedAt', 'familyId', 'personId', 'date', 'facilityName', 'rx', 'dispensed', 'pharmacy', 'givenOn', 'advice', 'followUp', 'doctor', 'shareWithFamily'];
+    const out = {}; for (const k of keep) if (o[k] !== undefined) out[k] = o[k];
+    out.patient = {name: (o.patient || {}).name || ''};
+    return out;
+  }
   /* ---------- consultations: field worker <-> doctor / ANM / CHO at the sub-centre, PHC or hospital ---------- */
   const CONSULT_TO = ['Medical Officer', 'ANM', 'CHO (Community Health Officer)', 'Staff nurse', 'Specialist', 'Counsellor'];
   const CONSULT_URGENCY = ['Emergency: sending now', 'Today', 'This week', 'Routine'];
@@ -248,6 +262,6 @@
   }
   const consultState = (c) => (c.status === 'closed' ? 'closed' : c.followUp && c.followUp.date && !c.followUp.done ? 'followup' : c.status === 'advised' ? 'advised' : c.status === 'seen' ? 'seen' : 'waiting');
 
-  return {EVENT_FIELDS, CONSULT_TO, CONSULT_URGENCY, CONSULT_ACTIONS, CONSULT_CLINIC_FIELDS, snapshot, consultState, AGENCIES, REPORT_KINDS, FAMILY_CHANGES, REQUEST_KINDS, EMERGENCY, ORDER_NEXT, canMove, shopGrade, creditBook, salesSummary, orderTotal, orderToPurchase,
+  return {forFamily, EVENT_FIELDS, CONSULT_TO, CONSULT_URGENCY, CONSULT_ACTIONS, CONSULT_CLINIC_FIELDS, snapshot, consultState, AGENCIES, REPORT_KINDS, FAMILY_CHANGES, REQUEST_KINDS, EMERGENCY, ORDER_NEXT, canMove, shopGrade, creditBook, salesSummary, orderTotal, orderToPurchase,
     shopsFor, agencyQueue, inbox, readable, writable, forAgency, SENDS, RECEIVES, TEAM_HIDDEN};
 });

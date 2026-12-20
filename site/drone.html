@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid: drone and camera capture</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section>
+    <h1>🛸 Drone and camera capture</h1>
+    <p class="lead">Cameras find <b>candidate</b> risks (water, containers, tyres, garbage, blocked drains, roofs); a field worker confirms each one on the ground, and that confirmation trains the next model. AI can not see larvae from the air.</p>
+  </section>
+  <section>
+    <h2>How it works</h2>
+    <svg viewBox="0 0 1000 230" style="width:100%;background:#fff;border:1px solid var(--line);border-radius:16px" role="img" aria-label="Drone capture pipeline">
+      <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#15803d"/></marker></defs>
+      <g font-size="14" text-anchor="middle">
+        <rect x="15" y="60" width="160" height="110" rx="14" fill="#f0fdf4" stroke="#15803d"/><text x="95" y="95" font-size="26">🛸 📱</text><text x="95" y="125">1. Capture</text><text x="95" y="147" font-size="12" fill="#475569">drone grid / video / photo</text>
+        <rect x="210" y="60" width="160" height="110" rx="14" fill="#f0fdf4" stroke="#15803d"/><text x="290" y="95" font-size="26">🗺</text><text x="290" y="125">2. Stitch</text><text x="290" y="147" font-size="12" fill="#475569">OpenDroneMap (free)</text>
+        <rect x="405" y="60" width="160" height="110" rx="14" fill="#f0fdf4" stroke="#15803d"/><text x="485" y="95" font-size="26">🤖</text><text x="485" y="125">3. Detect</text><text x="485" y="147" font-size="12" fill="#475569">AI on the office PC</text>
+        <rect x="600" y="60" width="160" height="110" rx="14" fill="#f0fdf4" stroke="#15803d"/><text x="680" y="95" font-size="26">📍</text><text x="680" y="125">4. Candidate places</text><text x="680" y="147" font-size="12" fill="#475569">on the grid map</text>
+        <rect x="795" y="60" width="190" height="110" rx="14" fill="#f0fdf4" stroke="#15803d"/><text x="890" y="95" font-size="26">✅</text><text x="890" y="125">5. Confirm on foot</text><text x="890" y="147" font-size="12" fill="#475569">dipper, photo, fix, label</text>
+      </g>
+      <g stroke="#15803d" stroke-width="2" marker-end="url(#a)"><path d="M175,115H205"/><path d="M370,115H400"/><path d="M565,115H595"/><path d="M760,115H790"/></g>
+      <path d="M890,175 C890,220 485,220 485,175" fill="none" stroke="#15803d" stroke-dasharray="5 5" marker-end="url(#a)"/><text x="690" y="222" font-size="12" text-anchor="middle" fill="#15803d">confirmed answers train the model</text>
+    </svg>
+  </section>
+  <section>
+    <h2>Four ways to capture, in order</h2>
+    <div class="tablewrap"><table>
+      <tr><th>#</th><th>Method</th><th>How</th><th>Finds</th><th>Status</th></tr>
+      <tr><td>1</td><td>Phone photo at each site</td><td>Photo in the inspection; the local AI suggests site type, container count, water visible; the worker confirms</td><td>Consistent site records; labelled photos</td><td><b>Now</b></td></tr>
+      <tr><td>2</td><td>Larva photo</td><td>White tray, ₹200 clip-on macro lens; a classifier suggests Aedes / Anopheles / Culex</td><td>Species without a microscope</td><td>Needs ~500 labelled photos per type</td></tr>
+      <tr><td>3</td><td>Walk-through video</td><td>Same street route each month; a detector marks tyres, containers, garbage, drains, water with GPS</td><td>Month-to-month change</td><td>Next</td></tr>
+      <tr><td>4</td><td>Drone survey</td><td>Small drone (under 2 kg) flies a grid pattern at 40-60 m before and after the monsoon; photos stitched with OpenDroneMap; segmentation marks water, roofs, tanks, garbage, vegetation</td><td>Ponds, waterlogging, overhead tanks, dumps, tin roofs (heat)</td><td>With permission</td></tr>
+      <tr><td>+</td><td>Satellite</td><td>Sentinel-2 water (NDWI) and vegetation (NDVI) per grid per month</td><td>Seasonal water and green change</td><td>Low cost</td></tr>
+    </table></div>
+  </section>
+  <section>
+    <h2>Rules</h2>
+    <ul>
+      <li>An AI mark is a <b>place to check</b>, never a finding. The confirmed answer is stored next to the AI guess so accuracy can be measured.</li>
+      <li>Drones: register on <b>DGCA Digital Sky</b>, a certified remote pilot, check the green / yellow / red zone map and the current Drone Rules before every flight; inform local police; do not fly over courtyards or people without consent.</li>
+      <li>Blur faces and house numbers before images leave the device or the office; images stay on the office server.</li>
+      <li>Get household consent for photos of their homes.</li>
+    </ul>
+    <p><a href="index.html#map">← Back to the map</a></p>
+  </section>
+</main>
+<script src="nav.js"></script>
+</body>
+</html>

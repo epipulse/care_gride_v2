@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid: devices, network and logistics</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section>
+    <h1>Devices, network and logistics</h1>
+    <p class="lead">CareGrid is one program. It runs as an <b>Android app</b> (phones and tablets) and in a <b>browser on Windows</b> (Chrome or Edge, which can install it as an app). The <b>server and the local AI run on one Windows PC</b> in the office. Prices are indicative (2026) and are for planning only.</p>
+  </section>
+
+  <section>
+    <h2>Which device for whom</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Stakeholder</th><th>Device</th><th>Why</th><th>Connectivity</th><th>Indicative cost (₹)</th></tr>
+      <tr><td>Field staff (1 per 4 grids), supervisor</td><td><b>Android phone</b>, Android 13+, 6 GB RAM, good GPS + power bank</td><td>One hand, walks all day, GPS and camera at the door. A tablet is too big for house visits.</td><td>Mobile data (₹300-400 / month), works offline</td><td>16,000 + 1,500</td></tr>
+      <tr><td>Grid volunteers</td><td>Their <b>own Android phone</b></td><td>Saves money; app is small (~10 MB)</td><td>Own data; reimburse ₹200-300 / month</td><td>0 (recharge only)</td></tr>
+      <tr><td>Families</td><td>Their <b>own phone</b> (Android app, or the web version on any phone)</td><td>Reports, medicine reminders</td><td>Any; works offline</td><td>0</td></tr>
+      <tr><td>Shops and vendors</td><td>Their <b>own Android phone</b></td><td>Counter sales, price list</td><td>Own data</td><td>0</td></tr>
+      <tr><td>Departments</td><td>Phone or office <b>Windows PC (browser)</b></td><td>List of problems, mark fixed</td><td>Office internet</td><td>0 (existing)</td></tr>
+      <tr><td>Sub-centre (ANM / CHO)</td><td><b>10-inch Android tablet</b> with SIM</td><td>Bigger screen for OPD, stock and consultations; carries to outreach sessions</td><td>Tablet SIM or the sub-centre Wi-Fi</td><td>18,000 + data</td></tr>
+      <tr><td>PHC: MO / OPD</td><td><b>Tablet</b> or the existing <b>Windows PC</b> (Edge / Chrome)</td><td>Typing prescriptions is faster on a PC; a tablet scans the patient card with its camera (on a PC use a ₹1,500 USB webcam / scanner)</td><td>PHC Wi-Fi</td><td>18,000 or existing PC</td></tr>
+      <tr><td>PHC: pharmacy</td><td>Windows PC <b>or</b> tablet</td><td>Queue, quantities, stock</td><td>PHC Wi-Fi</td><td>existing PC or 18,000</td></tr>
+      <tr><td>PHC: lab</td><td><b>Tablet</b> (wipeable, on the bench)</td><td>Results, kits</td><td>PHC Wi-Fi</td><td>18,000</td></tr>
+      <tr><td>PHC: nursing / OT</td><td><b>Tablet</b> with a good rear camera</td><td>Dressing photos before and after, checklists at the bedside</td><td>PHC Wi-Fi</td><td>18,000</td></tr>
+      <tr><td>Office: server and local AI</td><td><b>One Windows PC</b>: NVIDIA GPU 12-16 GB, 32 GB RAM, 1 TB SSD + 2 × 4 TB external disks + 1.5 kVA UPS</td><td>Master copy of the data, admin page, backups, AI that keeps photos inside the office</td><td>Office broadband (≥ 20 Mbps) + Cloudflare Tunnel</td><td>1,75,000 + 22,000 + 12,000</td></tr>
+      <tr><td>Coordinator, engineer, data manager</td><td>Windows laptops</td><td>Admin, analysis, Android builds</td><td>Office / any</td><td>65,000 each</td></tr>
+    </table></div>
+    <div class="ok" style="margin-top:12px"><b>Can I use tablets?</b> Yes, for every <b>facility</b> role (sub-centre, OPD, pharmacy, lab, nursing): same Android app, more screen. Keep <b>phones</b> for field work. Buy tablets with a SIM slot (LTE) so a sub-centre without Wi-Fi still syncs.</div>
+    <div class="note" style="margin-top:12px"><b>Budget note.</b> Running the server on the AI PC instead of a separate NAS saves about ₹1 lakh (NAS + 4 disks). The cost is less disk redundancy: make up for it with the server's daily snapshots plus a weekly copy to an external disk kept somewhere else. If one PC fails, a laptop can run the server from the last copy within an hour.</div>
+  </section>
+
+  <section>
+    <h2>The network</h2>
+    <svg viewBox="0 0 1000 420" style="width:100%;background:#fff;border:1px solid var(--line);border-radius:16px" role="img" aria-label="Network diagram">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker></defs>
+      <rect x="20" y="30" width="300" height="360" rx="16" fill="#9333ea" fill-opacity=".05" stroke="#9333ea" stroke-dasharray="4 4"/><text x="36" y="55" font-weight="700" fill="#9333ea">PHC / sub-centre</text>
+      <text x="40" y="95">📶 Wi-Fi router (4G SIM or fibre)</text><text x="40" y="135">🩺 OPD tablet / PC</text><text x="40" y="165">💊 Pharmacy PC / tablet</text><text x="40" y="195">🧪 Lab tablet</text><text x="40" y="225">🩹 Nursing tablet</text><text x="40" y="265">🔋 UPS for router + PC</text><text x="40" y="305" font-size="13" fill="#475569">All devices on the same Wi-Fi;</text><text x="40" y="325" font-size="13" fill="#475569">each keeps working offline</text>
+      <rect x="360" y="140" width="280" height="140" rx="16" fill="#fff" stroke="#64748b"/><text x="500" y="185" text-anchor="middle" font-weight="700">🌐 Internet</text><text x="500" y="212" text-anchor="middle" font-size="13">https://your-domain</text><text x="500" y="234" text-anchor="middle" font-size="13">(Cloudflare Tunnel, no open ports)</text>
+      <rect x="680" y="30" width="300" height="230" rx="16" fill="#334155" fill-opacity=".05" stroke="#334155" stroke-dasharray="4 4"/><text x="696" y="55" font-weight="700" fill="#334155">Office (AIIMS / district)</text>
+      <text x="700" y="95">🖥 Windows PC: CareGrid server</text><text x="700" y="120">    + 🤖 Ollama (local AI)</text><text x="700" y="145">    + cloudflared</text><text x="700" y="180">💾 External disks (weekly, off-site)</text><text x="700" y="210">🔋 UPS · 📶 broadband</text><text x="700" y="240">💻 Laptops: admin page, analysis</text>
+      <rect x="680" y="290" width="300" height="100" rx="16" fill="#2563eb" fill-opacity=".05" stroke="#2563eb" stroke-dasharray="4 4"/><text x="696" y="315" font-weight="700" fill="#2563eb">In the community (mobile data)</text><text x="700" y="345">📱 Field staff · volunteers · families</text><text x="700" y="370">🛒 Shops · 🏛 departments</text>
+      <path d="M320,200 L360,205" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/><path d="M640,190 L680,150" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/><path d="M640,240 L680,320" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    </svg>
+    <h3>Will a PHC with a PC and Wi-Fi work?</h3>
+    <p><b>Yes.</b> Every tablet and the PC at the PHC join the PHC Wi-Fi and sync with the office server over the internet. A prescription saved in the OPD reaches the pharmacy within seconds when the internet is up (the pharmacy screen has a "Check for new" button). Records are small (a visit is a few kilobytes; a photo is shrunk to about 100-200 KB), so a 4G router is enough.</p>
+    <div class="note"><b>When the PHC internet is down:</b> each device keeps working and saves everything, but the pharmacy does not see new OPD prescriptions until the internet returns, so the pharmacist uses the paper slip for that time. Use a router with <b>two SIMs from different networks</b> (or fibre + 4G) and put the router on the UPS. A PHC-local relay (the PHC PC syncing devices on the Wi-Fi without the internet, then forwarding) is possible but <b>not built yet</b>.</div>
+  </section>
+
+  <section>
+    <h2>Logistics for each stakeholder</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Stakeholder</th><th>Gets</th><th>Set up by</th><th>Training</th><th>Support and upkeep</th></tr>
+      <tr><td>Field staff</td><td>Phone, power bank, clinical kit (BP, glucometer, Hb meter, scale, MUAC, thermometer, pulse oximeter), environment kit (dipper, torch, water tests), ID card, data plan</td><td>Engineer (team token)</td><td>3 days + 2 weeks in Training mode</td><td>Monthly kit check; strips and lancets from the PHC store</td></tr>
+      <tr><td>Volunteers</td><td>App on own phone, data reimbursement, honorarium, QR cards to give out</td><td>Field staff</td><td>1 day</td><td>Supervisor visit monthly</td></tr>
+      <tr><td>Families</td><td>Family QR card; app link</td><td>Volunteer approves the join</td><td>10 minutes at the house</td><td>Volunteer</td></tr>
+      <tr><td>Shops</td><td>Shop QR; app link; UPI QR (their own)</td><td>Volunteer</td><td>30 minutes</td><td>Volunteer</td></tr>
+      <tr><td>Departments</td><td>Login (browser) per office</td><td>Admin page</td><td>1 hour</td><td>Coordinator</td></tr>
+      <tr><td>Sub-centre / PHC</td><td>Tablets (OPD, lab, nursing), Wi-Fi router with 2 SIMs, UPS for router, card scanner for the PC, printer access for the daily report</td><td>Engineer, with the MO</td><td>Half a day per role + a week of parallel paper</td><td>Stock receipts entered on arrival; monthly facility checklist; tablets charged overnight</td></tr>
+      <tr><td>Office</td><td>Windows server PC with GPU, UPS, 2 external disks, broadband, domain (₹800-1,000 / year), Cloudflare (free)</td><td>Engineer</td><td>-</td><td>Weekly: admin page check, off-site disk swap. Monthly: Windows updates (after hours), test a restore.</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Windows server: what to install</h2>
+    <ol class="steps">
+      <li>Windows 10 / 11 Pro, BitLocker on, sleep off, automatic restart after power returns (BIOS), on the UPS.</li>
+      <li><b>Node.js 20 LTS</b> or newer. Copy the CareGrid folder (git clone).</li>
+      <li>A start script that sets <code>SYNC_TOKEN</code>, <code>ADMIN_TOKEN</code>, <code>DATA_DIR</code> and runs <code>node server/server.js</code>; run it at start-up with Task Scheduler ("run whether user is logged on or not") or as a service with NSSM.</li>
+      <li><b>Ollama for Windows</b>, then <code>ollama pull qwen2.5vl:7b</code>; set the AI address on the admin page.</li>
+      <li><b>cloudflared</b> as a Windows service with a tunnel to <code>http://localhost:8790</code>; protect <code>/admin/</code> with Cloudflare Access.</li>
+      <li>Windows Firewall: allow nothing inbound (the tunnel goes outbound). Keep <code>DATA_DIR</code> out of OneDrive.</li>
+    </ol>
+    <p class="sub">The tokens live only in the start script on this PC, never in GitHub.</p>
+  </section>
+</main>
+<script src="nav.js"></script>
+</body>
+</html>
