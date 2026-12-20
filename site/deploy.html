@@ -10,7 +10,7 @@
 <main>
   <section>
     <h1>Devices, network and logistics</h1>
-    <p class="lead">CareGrid is one program. It runs as an <b>Android app</b> (phones and tablets) and in a <b>browser on Windows</b> (Chrome or Edge, which can install it as an app). The <b>server and the local AI run on one Windows PC</b> in the office. Prices are indicative (2026) and are for planning only.</p>
+    <p class="lead">CareGrid is one program. It runs as an <b>Android app</b> (phones and tablets) and in a <b>browser on Windows</b> (Chrome or Edge, which can install it as an app). The <b>data lives on a NAS</b> in the office; the <b>office Windows PC</b> runs the local AI and manages the NAS with the <b>CareGrid NAS link</b> tool. Prices are indicative (2026) and are for planning only.</p>
   </section>
 
   <section>
@@ -27,11 +27,12 @@
       <tr><td>PHC: pharmacy</td><td>Windows PC <b>or</b> tablet</td><td>Queue, quantities, stock</td><td>PHC Wi-Fi</td><td>existing PC or 18,000</td></tr>
       <tr><td>PHC: lab</td><td><b>Tablet</b> (wipeable, on the bench)</td><td>Results, kits</td><td>PHC Wi-Fi</td><td>18,000</td></tr>
       <tr><td>PHC: nursing / OT</td><td><b>Tablet</b> with a good rear camera</td><td>Dressing photos before and after, checklists at the bedside</td><td>PHC Wi-Fi</td><td>18,000</td></tr>
-      <tr><td>Office: server and local AI</td><td><b>One Windows PC</b>: NVIDIA GPU 12-16 GB, 32 GB RAM, 1 TB SSD + 2 × 4 TB external disks + 1.5 kVA UPS</td><td>Master copy of the data, admin page, backups, AI that keeps photos inside the office</td><td>Office broadband (≥ 20 Mbps) + Cloudflare Tunnel</td><td>1,75,000 + 22,000 + 12,000</td></tr>
+      <tr><td>Office: server</td><td><b>4-bay NAS</b> + 4 × 4 TB disks (RAID 5 / SHR) + UPS</td><td>Master copy of the data on redundant disks, runs day and night, admin page, daily snapshots</td><td>Office broadband (≥ 20 Mbps) + Cloudflare Tunnel</td><td>60,000 + 48,000 + 12,000</td></tr>
+      <tr><td>Office: AI and NAS management</td><td><b>Windows PC</b>: NVIDIA GPU 12-16 GB, 32 GB RAM, 1 TB SSD + 2 × 4 TB external disks</td><td>Local AI the NAS calls; "CareGrid NAS admin" app window; weekly backup to the external disk</td><td>Same office network as the NAS</td><td>1,75,000 + 22,000</td></tr>
       <tr><td>Coordinator, engineer, data manager</td><td>Windows laptops</td><td>Admin, analysis, Android builds</td><td>Office / any</td><td>65,000 each</td></tr>
     </table></div>
     <div class="ok" style="margin-top:12px"><b>Can I use tablets?</b> Yes, for every <b>facility</b> role (sub-centre, OPD, pharmacy, lab, nursing): same Android app, more screen. Keep <b>phones</b> for field work. Buy tablets with a SIM slot (LTE) so a sub-centre without Wi-Fi still syncs.</div>
-    <div class="note" style="margin-top:12px"><b>Budget note.</b> Running the server on the AI PC instead of a separate NAS saves about ₹1 lakh (NAS + 4 disks). The cost is less disk redundancy: make up for it with the server's daily snapshots plus a weekly copy to an external disk kept somewhere else. If one PC fails, a laptop can run the server from the last copy within an hour.</div>
+    <div class="note" style="margin-top:12px"><b>Budget note.</b> If money is tight, the server can run on the Windows AI PC instead of a NAS (saves about ₹1 lakh) at the cost of disk redundancy. The recommended set-up keeps the NAS for the data and the PC for AI and management.</div>
   </section>
 
   <section>
@@ -42,7 +43,7 @@
       <text x="40" y="95">📶 Wi-Fi router (4G SIM or fibre)</text><text x="40" y="135">🩺 OPD tablet / PC</text><text x="40" y="165">💊 Pharmacy PC / tablet</text><text x="40" y="195">🧪 Lab tablet</text><text x="40" y="225">🩹 Nursing tablet</text><text x="40" y="265">🔋 UPS for router + PC</text><text x="40" y="305" font-size="13" fill="#475569">All devices on the same Wi-Fi;</text><text x="40" y="325" font-size="13" fill="#475569">each keeps working offline</text>
       <rect x="360" y="140" width="280" height="140" rx="16" fill="#fff" stroke="#64748b"/><text x="500" y="185" text-anchor="middle" font-weight="700">🌐 Internet</text><text x="500" y="212" text-anchor="middle" font-size="13">https://your-domain</text><text x="500" y="234" text-anchor="middle" font-size="13">(Cloudflare Tunnel, no open ports)</text>
       <rect x="680" y="30" width="300" height="230" rx="16" fill="#334155" fill-opacity=".05" stroke="#334155" stroke-dasharray="4 4"/><text x="696" y="55" font-weight="700" fill="#334155">Office (AIIMS / district)</text>
-      <text x="700" y="95">🖥 Windows PC: CareGrid server</text><text x="700" y="120">    + 🤖 Ollama (local AI)</text><text x="700" y="145">    + cloudflared</text><text x="700" y="180">💾 External disks (weekly, off-site)</text><text x="700" y="210">🔋 UPS · 📶 broadband</text><text x="700" y="240">💻 Laptops: admin page, analysis</text>
+      <text x="700" y="95">🗄 NAS: CareGrid server + cloudflared</text><text x="700" y="120">🖥 Windows PC: 🤖 Ollama (local AI)</text><text x="700" y="145">    + CareGrid NAS link / admin app</text><text x="700" y="180">💾 External disks (weekly, off-site)</text><text x="700" y="210">🔋 UPS · 📶 broadband</text><text x="700" y="240">💻 Laptops: admin page, analysis</text>
       <rect x="680" y="290" width="300" height="100" rx="16" fill="#2563eb" fill-opacity=".05" stroke="#2563eb" stroke-dasharray="4 4"/><text x="696" y="315" font-weight="700" fill="#2563eb">In the community (mobile data)</text><text x="700" y="345">📱 Field staff · volunteers · families</text><text x="700" y="370">🛒 Shops · 🏛 departments</text>
       <path d="M320,200 L360,205" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/><path d="M640,190 L680,150" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/><path d="M640,240 L680,320" stroke="#64748b" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
     </svg>
@@ -66,16 +67,24 @@
   </section>
 
   <section>
-    <h2>Windows server: what to install</h2>
+    <h2>The office: NAS and the Windows PC</h2>
+    <h3>On the NAS</h3>
     <ol class="steps">
-      <li>Windows 10 / 11 Pro, BitLocker on, sleep off, automatic restart after power returns (BIOS), on the UPS.</li>
-      <li><b>Node.js 20 LTS</b> or newer. Copy the CareGrid folder (git clone).</li>
-      <li>A start script that sets <code>SYNC_TOKEN</code>, <code>ADMIN_TOKEN</code>, <code>DATA_DIR</code> and runs <code>node server/server.js</code>; run it at start-up with Task Scheduler ("run whether user is logged on or not") or as a service with NSSM.</li>
-      <li><b>Ollama for Windows</b>, then <code>ollama pull qwen2.5vl:7b</code>; set the AI address on the admin page.</li>
-      <li><b>cloudflared</b> as a Windows service with a tunnel to <code>http://localhost:8790</code>; protect <code>/admin/</code> with Cloudflare Access.</li>
-      <li>Windows Firewall: allow nothing inbound (the tunnel goes outbound). Keep <code>DATA_DIR</code> out of OneDrive.</li>
+      <li>Container Manager (Synology) or Container Station (QNAP); a shared folder <code>caregrid</code> with NAS snapshots on; the NAS on the UPS.</li>
+      <li>Copy the CareGrid folder there; copy <code>.env.example</code> to <code>.env</code>; fill <code>SYNC_TOKEN</code>, <code>ADMIN_TOKEN</code> and (for the field) <code>CLOUDFLARE_TUNNEL_TOKEN</code>.</li>
+      <li><code>docker compose --profile tunnel up -d</code>. The tokens stay in <code>.env</code> on the NAS, never in GitHub.</li>
     </ol>
-    <p class="sub">The tokens live only in the start script on this PC, never in GitHub.</p>
+    <h3>On the Windows PC: the CareGrid NAS link tool</h3>
+    <p>Double-click <code>scripts/windows/CareGrid NAS.cmd</code> (steps 4 and 5: right-click → Run as administrator). It offers:</p>
+    <ol class="steps">
+      <li><b>Connect</b> to the NAS by its office address and check it answers.</li>
+      <li><b>App windows</b>: "CareGrid NAS admin" and "CareGrid" on the desktop and Start menu, opening in their own window (Edge / Chrome app mode).</li>
+      <li><b>NAS folder as a drive</b> (Windows asks for your NAS sign-in).</li>
+      <li><b>Local AI for the NAS</b>: Ollama listens on the office network and the firewall lets only the NAS in; it prints the address to enter on the admin page.</li>
+      <li><b>Weekly backup</b>: every Friday the NAS snapshots are copied to the external disk.</li>
+      <li><b>Status</b>: server, AI, last snapshot, last backup.</li>
+    </ol>
+    <p class="sub">It stores no token: the admin token is typed into the admin window each time.</p>
   </section>
 </main>
 <script src="nav.js"></script>
