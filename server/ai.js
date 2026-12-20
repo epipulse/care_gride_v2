@@ -25,6 +25,28 @@ Answer ONLY with JSON: {"photo": "bill|food|other", "items": [{"food": "<id>", "
 Use "other" for non-food lines (soap, phone recharge). For a bill, read each line; price is the line amount in rupees. For food, count plates / pieces / cups you can see and leave price null.
 Never describe people. If you cannot read it, return empty items and say why in "note".`;
 
+/** Drone (aerial) and walk-through (street) survey photos, read on the office Windows PC (CareGrid NAS link → AI station). */
+const SURVEY_KINDS = ['breeding', 'garbage', 'drain', 'water', 'dead_animal', 'none'];
+const SURVEY_PROMPT = `You are helping a vector-control team in India. The photo is from a drone survey (looking down, 40-60 m up) or from a walk along a street.
+Find possible mosquito breeding sites and sanitation problems that a field worker should check on the ground.
+Answer ONLY with JSON: {"kind": "...", "seen": ["..."], "count": number, "severity": "low|medium|high", "confidence": 0-1, "note": "..."}.
+"kind" is the most important problem, one of: ${SURVEY_KINDS.map((k) => JSON.stringify(k)).join(', ')} ("none" if nothing worth checking).
+"seen" lists only things you can actually see: stagnant water, pond, waterlogged ground, open water tank, overhead tank without lid, discarded tyres, open containers, plastic waste, garbage heap, blocked drain, open drain, construction site water, coconut shells, dead animal.
+"count" is how many such items you can see. Never describe or identify people, vehicles' number plates or house numbers.`;
+
+/** A survey result worth checking becomes a 'new' report in the team inbox (no family; the field team confirms or rejects it). */
+function surveyReport(x, now) {
+  const ai = x.ai || {};
+  if (!SURVEY_KINDS.includes(ai.kind) || ai.kind === 'none' || !(typeof x.lat === 'number' && typeof x.lon === 'number')) return null;
+  const K = require('../www/js/community.js').REPORT_KINDS[ai.kind];
+  const day = String(x.taken || now).slice(0, 10);
+  const id = 'ai_' + require('crypto').createHash('sha1').update(String(x.file) + '|' + x.lat.toFixed(6) + '|' + x.lon.toFixed(6)).digest('hex').slice(0, 16);
+  return {id, col: 'reports', kind: ai.kind, placeType: K.place || null, agency: K.agency, familyId: null, source: x.source === 'drone' ? 'drone' : 'walk', file: String(x.file || '').slice(0, 120),
+    name: '', landmark: '', fields: {}, checks: [], status: 'new', reportedOn: day, date: day, lat: x.lat, lon: x.lon, photo: x.photo || null,
+    note: (x.source === 'drone' ? 'Drone' : 'Walk-through') + ' photo: AI suggests checking here' + (ai.count ? ' (' + ai.count + ' item(s))' : '') + '. Confirm on the ground.',
+    ai: Object.assign({}, ai, {at: now}), rev: 1, updatedAt: now};
+}
+
 async function chat(url, model, prompt, photo) {
   const b64 = String(photo).replace(/^data:image\/\w+;base64,/, '');
   const r = await fetch(url.replace(/\/$/, '') + '/api/chat', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -83,4 +105,4 @@ async function runAll(list, save, cfg, log) {
   return res;
 }
 
-module.exports = {askBill, BILL_PROMPT, askMeal, askReport, status, runAll, MEAL_PROMPT, REPORT_PROMPT};
+module.exports = {SURVEY_PROMPT, SURVEY_KINDS, surveyReport, askBill, BILL_PROMPT, askMeal, askReport, status, runAll, MEAL_PROMPT, REPORT_PROMPT};

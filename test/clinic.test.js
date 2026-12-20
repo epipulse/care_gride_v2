@@ -75,3 +75,15 @@ test('phone rules: the facility ledger, the family sees only the prescription', 
   assert.strictEqual(CM.readable({mode: 'family', familyId: 'F1'}, Object.assign({}, opd, {shareWithFamily: false})), null, 'not when the doctor did not share it');
   assert.strictEqual(CM.readable({mode: 'family', familyId: 'F2'}, opd), null);
 });
+
+test('AI station: a survey photo with a likely problem becomes a new team report; nothing for "none" or no GPS', () => {
+  const AI = require('../server/ai.js');
+  const now = '2026-12-20T10:00:00.000Z';
+  const r = AI.surveyReport({file: 'd1.jpg', source: 'drone', lat: 16.4, lon: 80.5, taken: '2026-12-18', ai: {kind: 'breeding', seen: ['tyres'], count: 3, confidence: 0.8}}, now);
+  assert.strictEqual(r.col, 'reports'); assert.strictEqual(r.status, 'new'); assert.strictEqual(r.familyId, null);
+  assert.strictEqual(r.source, 'drone'); assert.strictEqual(r.agency, 'municipal'); assert.strictEqual(r.date, '2026-12-18');
+  assert.strictEqual(AI.surveyReport({file: 'd1.jpg', source: 'drone', lat: 16.4, lon: 80.5, ai: {kind: 'breeding'}}, now).id, r.id, 'same photo, same id (no duplicates)');
+  assert.strictEqual(AI.surveyReport({file: 'd2.jpg', lat: 16.4, lon: 80.5, ai: {kind: 'none'}}, now), null);
+  assert.strictEqual(AI.surveyReport({file: 'd3.jpg', ai: {kind: 'garbage'}}, now), null);
+  assert.strictEqual(AI.surveyReport({file: 'd4.jpg', lat: 1, lon: 1, ai: {kind: 'nb_birth'}}, now), null, 'only survey kinds');
+});

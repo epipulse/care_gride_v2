@@ -2173,7 +2173,7 @@
       const K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other, T = Q.PLACE_TYPES[r.placeType];
       const near = T && C.hasPoint(r) ? LK.nearbyPlaces(r, S.list('places'), {types: [r.placeType], limit: 2}).filter((x) => x.d != null && x.d < 50) : [];
       return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(r.change ? r.change + (r.who ? ': ' + r.who : '') : K.label)}${T && r.kind === 'new_place' ? ' · ' + esc(T.label) : ''}${r.name ? ' · ' + esc(r.name) : ''}</b>
-        <small>${fmt(r.reportedOn)} · ${fam(r.familyId)}${r.landmark ? ' · ' + esc(r.landmark) : ''}${C.hasPoint(r) ? '' : ' · no location'}</small>
+        <small>${fmt(r.reportedOn)} · ${['drone', 'walk'].includes(r.source) ? (r.source === 'drone' ? '🛸 drone' : '🚶 walk-through') + ' photo · AI candidate, check on the ground' : fam(r.familyId)}${r.landmark ? ' · ' + esc(r.landmark) : ''}${C.hasPoint(r) ? '' : ' · no location'}</small>
         <small>${esc([(r.checks || []).join('; '), K.event && r.who && 'who: ' + r.who, K.event && r.when && 'on ' + fmt(r.when), r.event && Object.entries(r.event).map(([k, v]) => (Array.isArray(v) ? v.join(', ') : v)).join('; '), r.note && '“' + r.note + '”'].filter(Boolean).join(' · '))}</small>${r.urgent ? '<small><span class="pill red">visit within a day</span></small>' : ''}
         ${r.ai ? `<small>🤖 AI sees: ${esc((r.ai.seen || []).join(', ') || r.ai.note || '-')}${r.ai.kind && r.ai.kind !== r.kind ? ' (looks like: ' + esc((CM.REPORT_KINDS[r.ai.kind] || {}).label || r.ai.kind) + ')' : ''}</small>` : ''}${thumb(r.photo)}
         ${near.length ? `<small>Already mapped ${near[0].d} m away: ${esc(near[0].place.name || T.label)}</small>` : ''}</span>

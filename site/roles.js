@@ -103,7 +103,7 @@ window.ROLES = [
   {id: 'ai', group: 'core', icon: '🤖', name: 'Local AI (Ollama)', app: 'Ollama on the office Windows GPU PC, called by the NAS',
     device: 'Windows PC with an NVIDIA GPU (12-16 GB VRAM), on the same office network as the NAS',
     role: 'Reads bills and meal photos and suggests breeding-site types, inside the office network: no photos go to an outside AI.',
-    does: ['Bill and list reading', 'Meal photo description', 'Breeding-site photo suggestions'], sends: 'Suggestions (a person confirms)', gets: 'Photos from the server',
+    does: ['Meal photos: food groups on the plate', 'Bills and food photos: items, quantities, prices', 'Family problem photos: breeding site, garbage, drain, dead animal', 'Drone and walk-through survey folders: candidate places to the team inbox', 'All on the office PC (CareGrid NAS link → AI station)'], sends: 'Suggestions (a person confirms)', gets: 'Photos from the server',
     install: ['Install Ollama for Windows.', 'ollama pull qwen2.5vl:7b', 'Run "CareGrid NAS.cmd" as administrator → step 4: Ollama listens on the office network, the firewall lets only the NAS in.', 'On the admin page → Local AI, enter the address it prints (http://<pc-ip>:11434) and test.'],
     use: ['Run it at night (admin page → automatic hour).'], faq: [['No GPU?', 'It runs on the CPU, slowly: fine for a few dozen photos a night.']]},
   {id: 'tunnel', group: 'core', icon: '🌐', name: 'Internet link (Cloudflare Tunnel)', app: 'cloudflared on the server PC',

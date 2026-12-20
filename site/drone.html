@@ -28,13 +28,17 @@
     </svg>
   </section>
   <section>
+    <h2>On the office PC: the AI station</h2>
+    <p>Copy the drone (or walk-through) photos to the office Windows PC. Open <b>CareGrid NAS link → 8 AI station → Survey photos</b> and choose the folder. The PC's GPU looks at each photo (GPS read from the photo), and every likely breeding site, water body, garbage heap or blocked drain goes to the <b>team inbox</b> as "drone photo · AI candidate" with its location. The field worker goes there, checks, and accepts (it goes on the grid map and to the department) or rejects it. Stitching a full map with OpenDroneMap is a separate, optional step.</p>
+  </section>
+  <section>
     <h2>Four ways to capture, in order</h2>
     <div class="tablewrap"><table>
       <tr><th>#</th><th>Method</th><th>How</th><th>Finds</th><th>Status</th></tr>
       <tr><td>1</td><td>Phone photo at each site</td><td>Photo in the inspection; the local AI suggests site type, container count, water visible; the worker confirms</td><td>Consistent site records; labelled photos</td><td><b>Now</b></td></tr>
       <tr><td>2</td><td>Larva photo</td><td>White tray, ₹200 clip-on macro lens; a classifier suggests Aedes / Anopheles / Culex</td><td>Species without a microscope</td><td>Needs ~500 labelled photos per type</td></tr>
       <tr><td>3</td><td>Walk-through video</td><td>Same street route each month; a detector marks tyres, containers, garbage, drains, water with GPS</td><td>Month-to-month change</td><td>Next</td></tr>
-      <tr><td>4</td><td>Drone survey</td><td>Small drone (under 2 kg) flies a grid pattern at 40-60 m before and after the monsoon; photos stitched with OpenDroneMap; segmentation marks water, roofs, tanks, garbage, vegetation</td><td>Ponds, waterlogging, overhead tanks, dumps, tin roofs (heat)</td><td>With permission</td></tr>
+      <tr><td>4</td><td>Drone survey (AI station reads the photos now)</td><td>Small drone (under 2 kg) flies a grid pattern at 40-60 m before and after the monsoon; photos stitched with OpenDroneMap; segmentation marks water, roofs, tanks, garbage, vegetation</td><td>Ponds, waterlogging, overhead tanks, dumps, tin roofs (heat)</td><td>With permission</td></tr>
       <tr><td>+</td><td>Satellite</td><td>Sentinel-2 water (NDWI) and vegetation (NDVI) per grid per month</td><td>Seasonal water and green change</td><td>Low cost</td></tr>
     </table></div>
   </section>

@@ -253,6 +253,18 @@ function handleAdmin(req, res, url) {
     saveSettings(); log('AI settings changed: ' + a.model + ' at ' + a.url + (a.auto ? ', nightly at ' + a.hour + ':00' : ''));
     send(res, 200, {ok: true, settings: a});
   });
+  if (p === '/ai/prompts' && M === 'GET') return send(res, 200, {survey: AI.SURVEY_PROMPT, model: settings.ai.model});
+  if (p === '/candidates' && M === 'POST') return body(req, 2e7, (err, j) => {
+    if (err) return send(res, 400, {error: 'bad json or too big'});
+    const now = new Date().toISOString(); let added = 0, skipped = 0;
+    for (const x of (Array.isArray(j.items) ? j.items : []).slice(0, 200)) {
+      const r = AI.surveyReport(x, now);
+      if (!r || records.has(r.id)) { skipped++; continue; }
+      saveAsServer(r); added++;
+    }
+    log(`AI station: ${added} candidate place(s) added to the team inbox, ${skipped} skipped`);
+    return send(res, 200, {added, skipped});
+  });
   if (p === '/ai/run' && M === 'POST') { if (ai.running) return send(res, 409, {error: 'already running'}); runAI('admin'); return send(res, 200, {started: true}); }
   if (p === '/ai/pull' && M === 'POST') return withBody((j) => {
     const model = String(j.model || settings.ai.model).slice(0, 80);

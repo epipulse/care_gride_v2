@@ -41,6 +41,17 @@ Add later: **IMD rainfall and temperature** (lagged 1-3 weeks), and **satellite 
 
 Privacy: train only on pseudonymised, aggregated data. Keep identifiable data on the AIIMS server. Get ethics approval for secondary use.
 
+## 4b. The AI station on the office Windows PC
+
+All AI runs on the office Windows PC's GPU (Ollama); the NAS keeps the data. Open `scripts/windows/CareGrid NAS.cmd` → **8 AI station**:
+
+| Job | What it reads | Where the answer goes |
+|---|---|---|
+| Run now (or nightly, admin page) | Family meal photos, bill / food photos, family problem photos (breeding sites, garbage, drains, dead animals) | Saved on the record as a suggestion; the family or the volunteer accepts it |
+| Survey photos | A folder of drone or walk-through JPGs with GPS | Each photo where the AI sees a likely problem (confidence ≥ the level you choose) becomes a **new report** in the team inbox, marked "drone / walk-through photo · AI candidate"; the field team accepts (it goes on the map) or rejects it after checking on the ground. A CSV of every photo is kept on the PC. |
+
+The survey job shrinks each photo on the PC (1280 px for the AI, 640 px stored), reads the GPS from the photo, uses the prompt and model set on the NAS, and sends only candidates (admin token, typed each session). Photos without GPS are skipped. Running the same folder twice adds nothing new.
+
 ## 5. Camera, drone and AI for mosquito and environment mapping (ideas, in order of feasibility)
 
 The question was whether you can fly over the grid, or walk it with a phone camera, and ask AI to map the risks. **Yes, partly.** AI can find *candidate* risks from images: water bodies, containers, tyres, garbage, blocked drains, roof types. It cannot see larvae from the air. A person always confirms on the ground, and that confirmation becomes the training label.
