@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule: {interval: monthly}
     open-pull-requests-limit: 5
+    # Capacitor packages must move together, and major versions need an Android migration: do those by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: monthly}
