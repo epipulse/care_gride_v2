@@ -22,6 +22,8 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const CM = require('../www/js/community.js');
 const AI = require('./ai.js');
+const EA = require('../www/js/envaccess.js');
+const AS = require('../www/js/assess.js');
 const FOOD_SELLERS = Object.keys(require('../www/js/food.js').SHOPS);
 
 const ROOT = path.join(__dirname, '..', 'www');
@@ -60,7 +62,9 @@ function accept(list, device, scope) {
     const cur = records.get(r0.id);
     // a facility visit of a person with a CareGrid card: link it to the family so their phone gets the prescription
     if (r0 && r0.col === 'opd' && r0.personId && !r0.familyId) { const pe = records.get(r0.personId); if (pe && pe.rec.col === 'people' && pe.rec.familyId) r0.familyId = pe.rec.familyId; }
-    const r = CM.writable(scope, r0, cur || null, device);
+    let r = CM.writable(scope, r0, cur || null, device);
+    // environmental readings: only staff the admin authorised; grants are set only here (admin page)
+    if (r && scope.mode === 'team' && device !== 'nas') r = EA.checkTeamWrite(r, cur ? cur.rec : null, getRec, new Date().toISOString().slice(0, 10));
     if (!r || (cur && !better(r, cur.rec))) continue;
     const x = {seq: ++seq, at: new Date().toISOString(), from: device, rec: r};
     records.set(r.id, x); lines.push(JSON.stringify(x)); kept.push(r);
@@ -185,10 +189,36 @@ function handleJoin(req, res, url) {
 }
 
 /* ---------- admin page API (ADMIN_TOKEN) ---------- */
-let settings = {ai: {url: process.env.OLLAMA_URL || 'http://localhost:11434', model: process.env.MODEL || 'qwen2.5vl:7b', auto: false, hour: 21}};
+let settings = {ai: {url: process.env.OLLAMA_URL || 'http://localhost:11434', model: process.env.MODEL || 'qwen2.5vl:7b', auto: false, hour: 21},
+  env: {openmeteo: false, cpcbKey: '', cpcbCity: '', cpcbStation: '', auto: false, hour: 6}};
 try { if (fs.existsSync(SETTINGS)) settings = Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))); } catch (e) { log('admin.json unreadable'); }
 const saveSettings = () => { fs.mkdirSync(DATA, {recursive: true}); fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 1)); };
 const ai = {running: false, last: null, pull: null};
+settings.env = Object.assign({openmeteo: false, cpcbKey: '', cpcbCity: '', cpcbStation: '', auto: false, hour: 6}, settings.env || {});
+
+/* ---------- environmental data feeds (admin only) ---------- */
+const envRun = {running: false, last: null};
+const ENV_SCORE = AS.findForm(AS.library(), 'env_measure').score;
+async function getJSON(u) { const r = await fetch(u, {signal: AbortSignal.timeout(30e3), headers: {Accept: 'application/json'}}); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+async function runFeeds(why) {
+  if (envRun.running) return;
+  envRun.running = true;
+  const e = settings.env, out = {at: new Date().toISOString(), why, openmeteo: 0, cpcb: 0, errors: []};
+  const grids = [...records.values()].map((x) => x.rec).filter((g) => g.col === 'grids' && !g.deleted && g.centre && isFinite(g.centre.lat) && isFinite(g.centre.lon));
+  if (e.openmeteo) for (const g of grids) {
+    try { const u = EA.openMeteoUrls(g.centre.lat, g.centre.lon); const v = EA.fromOpenMeteo(await getJSON(u.weather), await getJSON(u.air)); if (v) { saveAsServer(EA.feedRecord('openmeteo', g, v, ENV_SCORE)); out.openmeteo++; } } catch (err) { out.errors.push('Open-Meteo ' + g.code + ': ' + err.message); }
+  }
+  if (e.cpcbKey && e.cpcbStation) {
+    try { const v = EA.fromCpcb(await getJSON(EA.cpcbUrl(e.cpcbKey, e.cpcbCity)), e.cpcbStation); if (v) for (const g of grids) { saveAsServer(EA.feedRecord('cpcb', g, v, ENV_SCORE)); out.cpcb++; } else out.errors.push('CPCB: no PM values for ' + e.cpcbStation); } catch (err) { out.errors.push('CPCB: ' + err.message); }
+  }
+  envRun.last = out; envRun.running = false;
+  log(`Environment feeds (${why}): ${out.openmeteo} Open-Meteo, ${out.cpcb} CPCB reading(s)${out.errors.length ? ' · ' + out.errors.slice(0, 3).join('; ') : ''}`);
+}
+setInterval(() => {
+  const now = new Date(), e = settings.env;
+  if (e.auto && now.getHours() === +e.hour && (!envRun.last || envRun.last.at.slice(0, 10) !== now.toISOString().slice(0, 10))) runFeeds('daily');
+}, 10 * 60e3).unref();
+const envSettingsOut = () => Object.assign({}, settings.env, {cpcbKey: undefined, cpcbKeySet: !!settings.env.cpcbKey});
 
 async function runAI(why) {
   if (ai.running) return;
@@ -251,6 +281,33 @@ function handleAdmin(req, res, url) {
   m = p.match(/^\/snapshots\/(records-[\dT-]+\.jsonl\.gz)$/);
   if (m && M === 'GET') { const f = path.join(SNAPS, m[1]); if (!fs.existsSync(f)) return send(res, 404, {error: 'none'}); return send(res, 200, fs.readFileSync(f), 'application/gzip', {'Content-Disposition': 'attachment; filename="' + m[1] + '"'}); }
   if (p === '/export' && M === 'GET') return send(res, 200, zlib.gzipSync(fs.existsSync(LOG) ? fs.readFileSync(LOG) : Buffer.alloc(0)), 'application/gzip', {'Content-Disposition': 'attachment; filename="caregrid-' + new Date().toISOString().slice(0, 10) + '.jsonl.gz"'});
+  if (p === '/staff' && M === 'GET') return send(res, 200, {staff: [...records.values()].map((x) => x.rec).filter((r) => r.col === 'staff' && !r.deleted).map((r) => ({id: r.id, name: r.name, role: r.role, envEntry: !!r.envEntry, envUntil: r.envUntil || null, envGrantedOn: r.envGrantedOn || null, envNote: r.envNote || '', envRequest: r.envRequest || null}))});
+  m = p.match(/^\/staff\/([\w-]+)\/env$/);
+  if (m && M === 'POST') return withBody((j) => {
+    const cur = records.get(m[1]); if (!cur || cur.rec.col !== 'staff') return send(res, 404, {error: 'unknown'});
+    if (j.until && !/^\d{4}-\d{2}-\d{2}$/.test(j.until)) return send(res, 400, {error: 'until: YYYY-MM-DD'});
+    const on = !!j.allow, now = new Date().toISOString();
+    saveAsServer(Object.assign({}, cur.rec, {envEntry: on, envUntil: on ? j.until || null : null, envGrantedOn: on ? now.slice(0, 10) : null, envGrantedBy: on ? 'admin' : null, envNote: String(j.note || '').slice(0, 200), envRequest: null, rev: cur.rec.rev + 1, updatedAt: now}));
+    log((on ? 'Environmental entry allowed for ' : 'Environmental entry removed from ') + cur.rec.name + (on && j.until ? ' until ' + j.until : ''));
+    send(res, 200, {ok: true});
+  });
+  if (p === '/env' && M === 'GET') return send(res, 200, {settings: envSettingsOut(), running: envRun.running, last: envRun.last, feeds: EA.FEEDS});
+  if (p === '/env' && M === 'POST') return withBody((j) => {
+    const e = settings.env;
+    if (j.openmeteo != null) e.openmeteo = !!j.openmeteo;
+    if (j.cpcbKey != null) e.cpcbKey = String(j.cpcbKey).trim().slice(0, 100);
+    if (j.cpcbCity != null) e.cpcbCity = String(j.cpcbCity).trim().slice(0, 60);
+    if (j.cpcbStation != null) e.cpcbStation = String(j.cpcbStation).trim().slice(0, 160);
+    if (j.auto != null) e.auto = !!j.auto;
+    if (j.hour != null) e.hour = Math.max(0, Math.min(23, +j.hour || 0));
+    saveSettings(); log('Environment feed settings changed'); send(res, 200, {ok: true, settings: envSettingsOut()});
+  });
+  if (p === '/env/stations' && M === 'GET') {
+    if (!settings.env.cpcbKey) return send(res, 400, {error: 'Save your data.gov.in API key first.'});
+    getJSON(EA.cpcbUrl(settings.env.cpcbKey, settings.env.cpcbCity)).then((r) => send(res, 200, {stations: EA.cpcbStations(r)}), (err) => send(res, 502, {error: err.message}));
+    return;
+  }
+  if (p === '/env/run' && M === 'POST') { if (envRun.running) return send(res, 409, {error: 'already running'}); runFeeds('admin').catch((err) => log('feeds failed ' + err.message)); return send(res, 200, {started: true}); }
   if (p === '/ai' && M === 'GET') { AI.status(settings.ai.url).then((s) => send(res, 200, Object.assign({}, s, {settings: settings.ai, running: ai.running, last: ai.last, pull: ai.pull}))); return; }
   if (p === '/ai' && M === 'POST') return withBody((j) => {
     const a = settings.ai;

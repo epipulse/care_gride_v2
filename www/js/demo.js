@@ -8,7 +8,7 @@
     const d = (n) => C.addDays(on, n);
     const base = {lat: 16.3632, lon: 80.5568};
     const me = await S.save('staff', {name: 'Test Field Staff', role: 'Field staff', phone: ''});
-    await S.save('staff', {name: 'Test Supervisor', role: 'Supervisor'});
+    await S.save('staff', {name: 'Test Supervisor', role: 'Supervisor', envEntry: true, envGrantedOn: on, envGrantedBy: 'demo', envNote: 'Demo: environment team'});
     const g = await S.save('grids', {code: 'NU-G01', name: 'Demo grid (made-up data)', village: 'Nuthakki', villageCode: 'NU', ward: 4, targetHouseholds: 60,
       staffId: me.id, volunteerName: 'Test Volunteer', volunteerPhone: '', centre: {lat: base.lat, lon: base.lon}});
     await S.save('envs', {gridId: g.id, updated: d(-30), population: 240, strayDogs: 25, ownedDogs: 8, dogsVaccinated: 'No', ponds: 1, openWells: 2, canal: 'Yes', paddy: 'Yes',

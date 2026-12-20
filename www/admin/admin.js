@@ -32,7 +32,7 @@
   async function draw() {
     $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
     const P = $('#pane');
-    try { P.innerHTML = '<p class="sub">Loading…</p>'; P.innerHTML = await ({status, phones, joins, ai, backup, logs}[tab])(); bind(tab); } catch (e) { P.innerHTML = `<div class="card"><p class="pill red">${esc(e.message)}</p></div>`; }
+    try { P.innerHTML = '<p class="sub">Loading…</p>'; P.innerHTML = await ({status, phones, joins, env, ai, backup, logs}[tab])(); bind(tab); } catch (e) { P.innerHTML = `<div class="card"><p class="pill red">${esc(e.message)}</p></div>`; }
   }
 
   async function status() {
@@ -68,6 +68,27 @@
       ${j.status === 'pending' ? `<span class="end">${!['shop', 'clinic'].includes(j.mode) ? `<button class="btn small" data-join="${j.id}" data-st="approved">Approve</button> ` : '<small class="sub">Volunteer checks the shop in the app</small> '}<button class="btn small ghost" data-join="${j.id}" data-st="rejected">Reject</button></span>` : ''}</div>`;
     return `<div class="card"><h2>Waiting (${pend.length})</h2><p class="sub">Families: the local volunteer usually approves in the app (they know the family). Departments: approve here after checking with the department. Shops: a volunteer visits, checks the shop and approves in the app.</p><div class="list">${pend.map(row).join('') || '<p class="sub">Nothing waiting.</p>'}</div></div>
       <div class="card"><h2>Earlier</h2><div class="list">${js.filter((j) => j.status !== 'pending').slice(0, 40).map(row).join('') || '<p class="sub">None.</p>'}</div></div>`;
+  }
+  async function env() {
+    const [{staff}, e] = await Promise.all([api('/staff'), api('/env')]), s = e.settings, today = new Date().toISOString().slice(0, 10);
+    const ok = (x) => x.envEntry && (!x.envUntil || today <= x.envUntil);
+    const asked = staff.filter((x) => x.envRequest && x.envRequest.on && !ok(x));
+    const row = (x) => `<tr><td><b>${esc(x.name)}</b><br><small class="sub">${esc(x.role || '')}</small></td>
+      <td>${ok(x) ? '<span class="pill ok">allowed</span>' + (x.envUntil ? ' until ' + esc(x.envUntil) : '') + (x.envNote ? '<br><small class="sub">' + esc(x.envNote) + '</small>' : '') : x.envRequest && x.envRequest.on ? '<span class="pill warn">asked ' + esc(x.envRequest.on) + '</span><br><small class="sub">' + esc(x.envRequest.note || '') + '</small>' : '<small class="sub">not allowed</small>'}</td>
+      <td>${ok(x) ? `<button class="btn small ghost" data-envoff="${esc(x.id)}">Remove</button>` : `<input type="date" data-until="${esc(x.id)}" title="Until (optional)"> <button class="btn small" data-envon="${esc(x.id)}">Allow</button>`}</td></tr>`;
+    return `<div class="card"><h2>Who may enter environmental measurements</h2>
+      <p class="sub">Noise, PM2.5 / PM10 and heat readings are entered only by the environment team, or by a volunteer or field staff member you allow when they ask. Give an end date for a volunteer helping for one round. Phones cannot give themselves this permission.</p>
+      ${asked.length ? `<p class="pill warn">${asked.length} request(s) waiting</p>` : ''}
+      <table><tr><th>Person</th><th>Status</th><th></th></tr>${staff.sort((a, b) => (b.envRequest ? 1 : 0) - (a.envRequest ? 1 : 0) || String(a.name).localeCompare(b.name)).map(row).join('') || '<tr><td colspan="3" class="sub">No staff records on the server yet: they arrive with the first team sync.</td></tr>'}</table></div>
+      <div class="card"><h2>Public data feeds</h2><p class="sub">Readings from these sources are added to every grid that has a centre, marked as model or station values (not field measurements). Only this page can turn them on.</p>
+      <label class="opt"><input type="checkbox" id="eom" ${s.openmeteo ? 'checked' : ''}> <span><b>Open-Meteo</b>: temperature, humidity (heat index), PM2.5, PM10 for each grid centre. Free, no key; modelled values.</span></label>
+      <h3>CPCB stations (data.gov.in)</h3><p class="sub">Register free on data.gov.in, copy your API key and paste it here. The key stays on this server only. Then list stations for your city and pick the nearest.</p>
+      <div class="row"><label class="grow">API key ${s.cpcbKeySet ? '<small class="sub">(saved; type a new one to change)</small>' : ''}<input id="ekey" type="password" autocomplete="off" placeholder="${s.cpcbKeySet ? '••••••••' : 'data.gov.in API key'}"></label><label class="grow">City<input id="ecity" value="${esc(s.cpcbCity)}" placeholder="e.g. Vijayawada"></label></div>
+      <div class="row"><label class="grow">Station<input id="estation" value="${esc(s.cpcbStation)}" list="estations" placeholder="List stations, then choose"></label><datalist id="estations"></datalist><button class="btn small ghost" id="elist" type="button">List stations</button></div>
+      <div class="row"><label class="opt"><input type="checkbox" id="eauto" ${s.auto ? 'checked' : ''}> Fetch every day at</label><input id="ehour" type="number" min="0" max="23" value="${s.hour}" style="width:5em"><span class="sub">:00</span></div>
+      <div class="row"><button class="btn" id="esave" type="button">Save</button><button class="btn ghost" id="erun" type="button" ${e.running ? 'disabled' : ''}>Fetch now</button></div>
+      <p class="sub">Last fetch: ${e.last ? esc(when(e.last.at)) + ` · ${e.last.openmeteo} Open-Meteo, ${e.last.cpcb} CPCB reading(s)` + (e.last.errors.length ? '<br><span class="pill red">' + esc(e.last.errors.slice(0, 3).join(' · ')) + '</span>' : '') : 'never'}</p>
+      <p class="sub">Later: OpenAQ (needs a key) and the environment team's drone survey uploads.</p></div>`;
   }
   async function ai() {
     const a = await api('/ai'), s = a.settings;
@@ -112,6 +133,14 @@
       if (reason === null) return;
       try { await post('/joins/' + b.dataset.join, {status: b.dataset.st, reason}); toast(b.dataset.st === 'approved' ? 'Approved: the phone collects its token next time it checks.' : 'Rejected.'); draw(); } catch (e) { toast(e.message); }
     }));
+    if (t === 'env') {
+      $$('[data-envon]').forEach((b) => b.addEventListener('click', async () => { const until = ($('[data-until="' + b.dataset.envon + '"]') || {}).value || null; const note = prompt('Note (instrument, points, why)', '') || ''; try { await post('/staff/' + b.dataset.envon + '/env', {allow: true, until, note}); toast('Allowed. The phone gets it at its next sync.'); draw(); } catch (e) { toast(e.message); } }));
+      $$('[data-envoff]').forEach((b) => b.addEventListener('click', async () => { try { await post('/staff/' + b.dataset.envoff + '/env', {allow: false}); toast('Removed.'); draw(); } catch (e) { toast(e.message); } }));
+      const settingsNow = () => Object.assign({openmeteo: $('#eom').checked, cpcbCity: $('#ecity').value, cpcbStation: $('#estation').value, auto: $('#eauto').checked, hour: +$('#ehour').value}, $('#ekey').value.trim() ? {cpcbKey: $('#ekey').value.trim()} : {});
+      on('esave', async () => { await post('/env', settingsNow()); toast('Saved.'); draw(); });
+      on('elist', async () => { await post('/env', settingsNow()); const r = await api('/env/stations'); $('#estations').innerHTML = r.stations.map((x) => `<option value="${esc(x)}">`).join(''); toast(r.stations.length + ' station(s): choose one in the Station box.'); });
+      on('erun', async () => { await post('/env', settingsNow()); await post('/env/run'); toast('Fetching. See Logs.'); setTimeout(draw, 4000); });
+    }
     if (t === 'ai') {
       on('asave', async () => { await post('/ai', {url: $('#aurl').value.trim(), model: $('#amodel').value.trim(), auto: $('#aauto').checked, hour: +$('#ahour').value}); toast('Saved.'); draw(); });
       on('arun', async () => { await post('/ai/run'); toast('Started. See Logs.'); setTimeout(draw, 1500); });

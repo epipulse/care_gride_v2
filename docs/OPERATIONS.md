@@ -401,3 +401,22 @@ Family, shop, department and Doctor / ANM phones already receive only their own 
 - When a grid is reassigned, the phone notices at the next sync, downloads its new grids from the start and drops the old ones.
 - This setting saves data and exposure, but the shared team token (SYNC_TOKEN) could still ask for all grids. To **enforce** it, give each field worker their own token: admin page → Phones → "Field staff (own grids only)", with their grid codes (e.g. `NU-G01, NU-G02`). That phone can then never receive other grids, whatever it asks; revoke it when the person leaves. Leave the grid codes empty for a supervisor's phone (all grids).
 - The app itself (screens and forms) is the same for everyone; which screens show depends on the mode chosen at set-up and the person's role.
+
+## 16. Environmental data: who enters it, and public data feeds (`envaccess.js`)
+
+**Field measurements** (the *Environment measurement* form: noise, PM2.5 / PM10, temperature and humidity) are entered only by people the admin has allowed: the environment team (who visit every 3 months with instruments and, later, the drone), or a volunteer or field staff member who asks.
+
+- Anyone else sees **🔒 Environment team only** on the grid's Scores tab. Opening the form shows **Ask the admin for access**, with a box for why (instrument, points). The request goes with the next sync.
+- On the NAS admin page, **Environment** tab: requests are at the top. **Allow** (with an optional end date, e.g. for one survey round) or **Remove**. The phone gets the change at its next sync.
+- A team phone cannot give itself this permission: the server keeps the permission fields from its own copy, and refuses measurements from staff who are not allowed. Feed readings can be changed only by the server.
+- Phones with no sync server (Settings → Sync = none): an Admin in the app can allow it in the staff record.
+
+**Public data feeds** (admin page → Environment → Public data feeds). Readings are added to every grid that has a centre, as Environment measurement records marked *model* or *CPCB station*, never as field measurements. They appear on the map layers and in the grid profile like other readings.
+
+| Feed | What | Key | Notes |
+|---|---|---|---|
+| Open-Meteo | Temperature, humidity (heat index), PM2.5, PM10 at the grid centre | None (free) | Modelled values from weather and CAMS air-quality models; good for heat, rough for PM |
+| CPCB stations via data.gov.in | PM2.5, PM10 from a CAAQMS station | Your own free data.gov.in API key | Register on data.gov.in, paste the key (kept only in `DATA_DIR/admin.json` on the NAS, never sent back to the browser), enter the city, **List stations**, choose the nearest. If the call fails, check the dataset id `3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69` (Real time Air Quality Index) on data.gov.in |
+| OpenAQ | Other monitors | Key needed | Not built yet; add when CPCB stations are too far away |
+
+**Fetch now** runs once; **Fetch every day at** runs daily at that hour. Results and errors are in the Logs tab. Drone images from the environment team go through the AI station (candidates for the team inbox) as before; drone upload by the environment team is a later step.

@@ -10,7 +10,7 @@
      #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN, boundary: BD} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN, boundary: BD, envaccess: EA} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -686,11 +686,31 @@
     toast(bad ? 'Saved. Follow-up added to the visit plan.' : 'Saved.'); route();
   }
 
+  /** Environmental measurements: only staff the admin authorised (environment team, or a volunteer on request). */
+  const envAllowed = () => EA.canEnter(me(), C.today());
+  const standalone = () => !settings.sync || settings.sync.mode === 'none';
+  function envLocked(g) {
+    const m = me() || {};
+    const asked = m.envRequest && m.envRequest.on;
+    view.innerHTML = `<div class="card"><h1>🔒 Environment measurements</h1>
+      <p>Noise, air quality and heat readings are entered only by the environment team, or by a volunteer or field staff member the admin has authorised on request.${m.envUntil && m.envEntry ? ' Your permission ended on ' + fmt(m.envUntil) + '.' : ''}</p>
+      <p class="sub">Readings from public data (Open-Meteo, CPCB stations) are added by the admin on the NAS admin page and appear here by themselves.</p>
+      ${asked ? `<p class="pill warn">You asked on ${fmt(asked)}. The admin will decide.</p>` : `<div class="field"><label for="envwhy">Why you need it (instrument, which points)</label><input id="envwhy" placeholder="e.g. I have the sound meter for the school points"></div><button class="btn" id="envask" type="button">Ask the admin for access</button>`}
+      <div class="row"><a class="btn ghost" href="#/grid/${g.id}/scores">Back</a></div></div>`;
+    const b = $('#envask');
+    if (b) b.addEventListener('click', async () => {
+      if (!m.id) return toast('Choose who you are first (Settings).');
+      await S.save('staff', {id: m.id, envRequest: {on: C.today(), note: $('#envwhy').value.trim().slice(0, 200)}});
+      toast('Request sent with the next sync.'); doSync(false); route();
+    });
+  }
+
   function assessScreen(formId, tType, tId) {
     const f = AS.findForm(lib(), formId), t = targetInfo(tType, tId);
     if (!f || !t) return notFound();
     const g = S.get('grids', t.gridId);
     crumbs([[g.code, '#/grid/' + g.id + '/scores'], [t.name, t.back], [f.title, '']]);
+    if (EA.ENV_FORMS.includes(formId) && !envAllowed()) return envLocked(g);
     const prev = formId === 'env_measure' ? null : AS.latest(S.list('responses', {targetId: tId}), formId, tId);
     const qs = f.questions(t.ctx);
     const values = Object.assign({}, prev ? prev.values : {}, tType === 'person' ? {dob: t.rec.dob, sex: t.rec.sex} : {});
@@ -709,7 +729,7 @@
         const at = new Date().toISOString();
         const result = plain(f.score(vals, Object.assign({}, t.ctx, {when: at})));
         const pt = vals.gps && C.hasPoint(vals.gps) ? {lat: vals.gps.lat, lon: vals.gps.lon} : {};
-        const r = await S.save('responses', Object.assign(settingOf(), {formId, formTitle: f.title, targetType: tType, targetId: tId, gridId: t.gridId, date: C.today(), at, values: vals, result, personName: tType === 'person' ? t.rec.name : '', formVersion: FORM_VERSION}, pt));
+        const r = await S.save('responses', Object.assign(settingOf(), {formId, formTitle: f.title, targetType: tType, targetId: tId, gridId: t.gridId, date: C.today(), at, values: vals, result, personName: tType === 'person' ? t.rec.name : '', formVersion: FORM_VERSION}, EA.ENV_FORMS.includes(formId) ? {staffId: settings.staffId, source: 'field'} : {}, pt));
         await logVisit(t.gridId, 'assess', tType, tId, {formId});
         toast('Saved: ' + (result.label || result.band + ' risk')); go('#/response/' + r.id);
       }});
@@ -757,9 +777,9 @@
     t.innerHTML = `<div class="card"><div class="row sb"><h2>Grid risk profile</h2>${bandPill(gs.tier, gs.tier + ' priority grid')}</div>
       <div class="stats">${gs.parts.map((p) => stat(p.value == null ? null : p.value + p.unit, p.name, gs.flagged.includes(p) ? 'red' : '')).join('')}</div>
       <p class="sub">Red = beyond the action level. ${gs.assessed} houses have a score; ${gs.noChecklist} still need the house environment checklist.</p></div>
-      <div class="card"><div class="row sb"><h2>📟 Environment measurements</h2><a class="btn small" href="#/assess/env_measure/grid/${b.grid.id}">+ Measurement</a></div>
+      <div class="card"><div class="row sb"><h2>📟 Environment measurements</h2><a class="btn small${envAllowed() ? '' : ' ghost'}" href="#/assess/env_measure/grid/${b.grid.id}">${envAllowed() ? '+ Measurement' : '🔒 Environment team only'}</a></div>
       <p class="sub">This month: measure every <b>${every === 1 ? 'day (heat season)' : every === 7 ? 'week (winter / burning season)' : 'month'}</b> at the fixed points. ${lastMeas ? 'Last: ' + fmt(lastMeas.date) + (C.daysBetween(lastMeas.date, C.today()) >= every ? ' <span class="pill warn">due</span>' : ' <span class="pill ok">done</span>') : '<span class="pill warn">none yet</span>'} · See them as layers on the Map tab.</p>
-      ${meas.length ? `<table class="vtable"><tr><th>When</th><th>Point</th><th>Noise dB(A)</th><th>PM2.5</th><th>Heat index °C</th></tr>${meas.slice(0, 12).map((r) => `<tr><td><a href="#/response/${r.id}">${fmt(r.date)} ${esc((r.at || '').slice(11, 16))}</a></td><td>${esc(r.values.point)}</td><td>${lvl(r.result.layers.noise)}</td><td>${lvl(r.result.layers.pm25)}</td><td>${lvl(r.result.layers.heat)}</td></tr>`).join('')}</table>` : ''}
+      ${meas.length ? `<table class="vtable"><tr><th>When</th><th>Point</th><th>Noise dB(A)</th><th>PM2.5</th><th>Heat index °C</th></tr>${meas.slice(0, 12).map((r) => `<tr><td><a href="#/response/${r.id}">${fmt(r.date)} ${esc((r.at || '').slice(11, 16))}</a></td><td>${esc(r.values.point)}${r.source && r.source !== 'field' ? ' <span class="pill">' + (r.source === 'cpcb' ? 'CPCB station' : 'model') + '</span>' : ''}</td><td>${lvl(r.result.layers.noise)}</td><td>${lvl(r.result.layers.pm25)}</td><td>${lvl(r.result.layers.heat)}</td></tr>`).join('')}</table>` : ''}
       <details><summary>Measuring protocol</summary><p class="sub">${esc(AS.PROTOCOL.points)}</p><p class="sub"><b>Noise:</b> ${esc(AS.PROTOCOL.noise)}</p><p class="sub"><b>PM2.5:</b> ${esc(AS.PROTOCOL.pm)}</p><p class="sub"><b>Heat:</b> ${esc(AS.PROTOCOL.heat)}</p></details></div>
       <div class="card"><h2>🩺 Community screening plan</h2><p class="sub">Low-cost screenings for this grid's people: who is eligible, how many are covered, and whether a camp is worth it. Costs are rough consumables per person.</p>
       <table class="vtable"><tr><th>Screening</th><th>Eligible</th><th>Covered</th><th>Abnormal</th><th>Plan</th><th></th></tr>${sp.map((s) => `<tr><td><b>${esc(s.label)}</b><br><small>${esc(s.who)} · every ${s.interval ? Math.round(s.interval / 30.4) + ' months' : 'once'} · ${esc(s.by)}</small></td><td>${s.eligible}</td><td>${s.coverage}%</td><td>${s.positive ? `<span class="pill red">${s.positive}</span>` : 0}</td><td><small>${esc(s.mode)}${s.totalCost ? ' · about ₹' + s.totalCost : ''}</small></td><td>${s.due.length ? `<button class="btn small ghost" data-camp="${s.id}">Plan</button>` : ''}</td></tr>`).join('')}</table></div>
@@ -3090,11 +3110,15 @@
     if (kind === 'staff') {
       const s = isNew ? {} : S.get('staff', id);
       crumbs([['Staff', '#/staff'], [isNew ? 'New' : s.name, '']]);
-      return form({title: isNew ? 'Add staff / volunteer' : 'Edit ' + s.name, values: s, list: [
+      return form({title: isNew ? 'Add staff / volunteer' : 'Edit ' + s.name, values: Object.assign({}, s, {envEntry: s.envEntry ? 'Yes' : 'No'}), list: [
         {key: 'name', label: 'Name', type: 'text', required: true, vital: true},
         {key: 'role', label: 'Role', type: 'select', options: ['Field staff', 'Volunteer', 'Supervisor', 'Admin'], required: true, vital: true},
-        {key: 'phone', label: 'Phone', type: 'tel', vital: true}],
-      onSave: async (v) => { const r = await S.save('staff', Object.assign({id: isNew ? undefined : id}, v)); if (!settings.staffId) { settings.staffId = r.id; saveSettings(); } toast('Saved.'); go(isNew && !S.list('grids').length ? '#/' : '#/staff'); }});
+        {key: 'phone', label: 'Phone', type: 'tel', vital: true}].concat(standalone() && (me() || {}).role === 'Admin' ? [
+        {key: 'envEntry', label: 'May enter environmental measurements (environment team, or volunteer on request)', type: 'select', options: ['No', 'Yes']},
+        {key: 'envUntil', label: 'Until (leave empty for no end date)', type: 'date'}] : []),
+      top: standalone() ? '' : '<p class="sub">Permission to enter environmental measurements is given on the NAS admin page (Environment tab).</p>',
+      onSave: async (v) => { if ('envEntry' in v) { v.envEntry = v.envEntry === 'Yes' || v.envEntry === true; v.envGrantedOn = v.envEntry ? C.today() : null; v.envGrantedBy = v.envEntry ? (me() || {}).name : null; v.envRequest = null; }
+        const r = await S.save('staff', Object.assign({id: isNew ? undefined : id}, v)); if (!settings.staffId) { settings.staffId = r.id; saveSettings(); } toast('Saved.'); go(isNew && !S.list('grids').length ? '#/' : '#/staff'); }});
     }
     if (kind === 'grid') {
       const g = isNew ? {staffId: settings.staffId} : S.get('grids', id);
@@ -3237,7 +3261,7 @@
     const boss = PN.canReset(me());
     view.innerHTML = `<div class="card"><div class="row sb"><h1>Staff & volunteers</h1><a class="btn" href="#/edit/staff/new">+ Person</a></div>
       <div class="card"><h2>🔒 PINs</h2><div class="list">${S.list('staff').map((x) => `<div class="item"><span class="grow"><b>${esc(x.name)}</b><small>${x.pinHash ? 'PIN set ' + fmt(String(x.pinSetAt || '').slice(0, 10)) : 'no PIN yet: set at first use'}${x.pinResetBy ? ' · last reset by ' + esc(x.pinResetBy) : ''}</small></span>${boss && x.pinHash && x.id !== settings.staffId ? `<span class="end"><button class="btn small ghost" data-preset="${x.id}">Reset PIN</button></span>` : ''}</div>`).join('')}</div>${boss ? '' : '<p class="sub">A supervisor or admin can reset a forgotten PIN.</p>'}</div>
-      <div class="list">${S.list('staff').map((s) => { const g = grids.filter((x) => x.staffId === s.id); return `<a class="item" href="#/edit/staff/${s.id}"><span class="ic">👤</span><span class="grow"><b>${esc(s.name)}</b><small>${esc(s.role || '')} · ${g.length} grid(s): ${esc(g.map((x) => x.code).join(', '))}</small></span></a>`; }).join('')}</div></div>
+      <div class="list">${S.list('staff').map((s) => { const g = grids.filter((x) => x.staffId === s.id); return `<a class="item" href="#/edit/staff/${s.id}"><span class="ic">👤</span><span class="grow"><b>${esc(s.name)}</b><small>${esc(s.role || '')} · ${g.length} grid(s): ${esc(g.map((x) => x.code).join(', '))}</small>${EA.canEnter(s, C.today()) ? '<small>📟 may enter environmental measurements' + (s.envUntil ? ' until ' + fmt(s.envUntil) : '') + '</small>' : s.envRequest && s.envRequest.on ? '<small>📟 asked for environmental entry on ' + fmt(s.envRequest.on) + '</small>' : ''}</span></a>`; }).join('')}</div></div>
       <div class="card"><h2>Grid volunteers</h2><div class="list">${grids.map((g) => `<a class="item" href="#/edit/grid/${g.id}"><span class="grow"><b>${esc(g.code)}: ${esc(g.volunteerName || 'no volunteer yet')}</b><small>${esc(g.volunteerPhone || '')}</small></span></a>`).join('')}</div></div>`;
     $$('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
       const x = S.get('staff', b.dataset.preset);
