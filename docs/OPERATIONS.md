@@ -371,3 +371,24 @@ Team phones are shared, so each staff member and volunteer unlocks the phone wit
 - **Change:** home page → change PIN.
 - **What it does not do:** a short PIN cannot stop someone who has the team token and the skill to test every PIN against the stored hash; it stops casual use of another person's name. Keep the team token secret, and cut off a lost phone on the admin page.
 - Family, shop, department and Doctor / ANM phones are not affected: each has its own approved device key.
+
+## 14. Grid boundaries, roads, water and building outlines (`boundary.js`)
+
+Each grid can have a drawn **boundary** (a polygon). Without one, a report or place goes to the nearest grid centre; with one, it goes to the grid it falls inside, so every house and report belongs to exactly one grid.
+
+On the grid's **Map** tab (card "Grid boundary and layers"):
+
+| Tool | How |
+|---|---|
+| ✏ Draw boundary | Tap each corner in order. Use roads, lanes, canals and field edges as boundaries, so the field team can see them on the ground. |
+| 🚶 Walk the boundary | Walk round the grid; at each corner tap "Add my position" (wait for GPS ±10 m in the open). Best for the first demarcation with the volunteer and a ward member. |
+| ⬆ Boundary from GeoJSON | One polygon → this grid. Several polygons (drawn in QGIS or Google Earth and exported) → matched to grids by a `code` (or `grid`, `name`) property. |
+| 🛣 Roads, water and buildings | Downloads OpenStreetMap roads, water bodies (ponds, tanks, canals, streams) and building outlines inside the boundary (or 600 m round the centre). Only the map box is sent. Kept on the phone and synced; works offline. If the service is busy, try later. |
+| 🏠 Match houses to outlines | Each house is joined to the building outline it stands in (or the nearest within 10 m). |
+| ⬇ Boundary GeoJSON | For QGIS and reports. Grid boundaries are also in the GeoJSON exports. |
+
+On saving a boundary the app refuses crossed lines and warns when it overlaps another grid or leaves houses of the grid outside. Saving a house whose GPS point is outside its grid's boundary gives a warning naming the grid it is in.
+
+**Building outline for each house:** the house page has "✏ Draw building outline" (or "🏠 Outline … sq ft (redraw)"): tap the roof corners on the satellite map. Outlines also come from Google Open Buildings (import on the map tab) and OpenStreetMap; outlines larger than about 2,000 m² are questioned.
+
+**How to demarcate the grids (suggested):** start from the house listing (50-100 houses per grid); draw first boundaries on the satellite map in the office along roads and lanes; walk them with the volunteer and correct; agree them with the ANM / ward member; then freeze them for the study (record the date) and change them only with a note.

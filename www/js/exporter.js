@@ -36,6 +36,7 @@
     for (const x of b.facilities || []) pt(x, {layer: 'facility', id: x.id, name: x.name, level: x.level, services: (x.services || []).join('; ')});
     const hh = Object.fromEntries((b.houses || []).map((h) => [h.id, h]));
     for (const e of b.events || []) pt(hh[e.houseId] || {}, {layer: 'case', id: e.id, grid: e.gridId, syndrome: e.syndrome, onset: e.onset, lab: e.lab || ''});
+    for (const g of [].concat(b.grids || (b.grid ? [b.grid] : []))) if (g && Array.isArray(g.boundary) && g.boundary.length >= 3) f.push({type: 'Feature', geometry: {type: 'Polygon', coordinates: [g.boundary.concat([g.boundary[0]]).map(([la, lo]) => [lo, la])]}, properties: {layer: 'grid', code: g.code, name: g.name || ''}});
     return {type: 'FeatureCollection', features: f};
   }
   /** Monday of the week of a date. */

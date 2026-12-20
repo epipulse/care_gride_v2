@@ -10,7 +10,7 @@
      #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN, boundary: BD} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -379,6 +379,100 @@
   }
 
   let map;
+  /** Grid boundaries, roads, water bodies and building outlines on the grid map, and the tools to make them. */
+  function mapBoundaryTools(t, b, centre, over) {
+    const g = b.grid, grids = S.list('grids').filter((x) => !x.deleted), lay = S.get('layers', 'ly_' + g.id);
+    const bl = L.layerGroup().addTo(map);
+    for (const x of grids.filter((x) => x.boundary)) L.polygon(x.boundary, x.id === g.id ? {color: '#1F5F9E', weight: 3, fill: false} : {color: '#64748b', weight: 2, dashArray: '6 6', fill: false}).bindTooltip(x.code, {sticky: true}).addTo(bl);
+    over['Grid boundaries'] = bl;
+    if (lay) {
+      const roads = L.layerGroup().addTo(map), water = L.layerGroup().addTo(map);
+      for (const r of lay.roads || []) L.polyline(r.line, {color: r.rank <= 2 ? '#b45309' : '#78716c', weight: [0, 5, 4, 3, 2, 1.5][r.rank] || 2, opacity: 0.8}).bindTooltip(r.name || r.kind).addTo(roads);
+      for (const w of lay.water || []) (w.ring ? L.polygon(w.ring, {color: '#0369a1', weight: 1, fillColor: '#38bdf8', fillOpacity: 0.45}) : L.polyline(w.line, {color: '#0284c7', weight: 3})).bindTooltip(w.name || w.kind).addTo(water);
+      over['Roads (OpenStreetMap)'] = roads; over['Water bodies (OpenStreetMap)'] = water;
+    }
+    const bld = S.list('buildings', {gridId: g.id}).filter((x) => !x.deleted);
+    const out = g.boundary ? b.houses.filter((h) => C.hasPoint(h) && !BD.inside(h, g.boundary)) : [];
+    const noOutline = b.houses.filter((h) => !bld.some((x) => x.houseId === h.id)).length;
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<h2>🗺 Grid boundary and layers</h2>
+      <p class="sub">${g.boundary ? `Boundary: ${g.boundary.length} corners · ${(BD.area(g.boundary) / 1e4).toFixed(2)} ha · ${C.distanceText(BD.perimeter(g.boundary))} round${g.boundaryBy ? ' · by ' + esc(g.boundaryBy) + ' ' + fmt(String(g.boundaryAt || '').slice(0, 10)) : ''}${out.length ? ` · <b style="color:#B42318">${out.length} house(s) outside it</b>` : ''}` : 'No boundary yet: reports and places go to the nearest grid centre. Draw one so every house and report falls in exactly one grid.'}</p>
+      <p class="sub">${lay ? `Roads ${(lay.roads || []).length} · water bodies ${(lay.water || []).length} (OpenStreetMap, ${fmt(String(lay.fetchedAt).slice(0, 10))})` : 'No roads / water layer yet.'} · building outlines ${bld.length} · houses without an outline ${noOutline}</p>
+      <div class="row" id="bdtools"><button class="btn small" id="bddraw" type="button">✏ ${g.boundary ? 'Redraw' : 'Draw'} boundary</button><button class="btn small ghost" id="bdwalk" type="button">🚶 Walk the boundary (GPS)</button>
+        <label class="btn small ghost">⬆ Boundary from GeoJSON<input type="file" id="bdimp" accept=".geojson,.json" hidden></label><button class="btn small ghost" id="bdosm" type="button">🛣 Roads, water and buildings (OpenStreetMap)</button><button class="btn small ghost" id="bdmatch" type="button">🏠 Match houses to outlines</button>${g.boundary ? '<button class="btn small ghost" id="bdgeo" type="button">⬇ Boundary GeoJSON</button>' : ''}</div>
+      <div id="bdbar" hidden class="alert"><b id="bdmsg"></b><div class="row"><button class="btn small ghost" id="bdgps" type="button">📍 Add my position</button><button class="btn small ghost" id="bdundo" type="button">↶ Undo</button><button class="btn small" id="bdok" type="button">✓ Finish</button><button class="btn small ghost" id="bdno" type="button">Cancel</button></div></div>`;
+    t.querySelector('#map').closest('.card').after(card);
+    const saveBoundary = async (ring) => {
+      if (BD.selfCrossing(ring)) return toast('The lines cross each other: draw the corners in order round the grid.');
+      const clash = grids.filter((x) => x.id !== g.id && BD.overlaps(ring, x.boundary));
+      const outside = b.houses.filter((h) => C.hasPoint(h) && !BD.inside(h, ring));
+      const msgs = [clash.length && 'It overlaps grid ' + clash.map((x) => x.code).join(', ') + '. Grids should not overlap: adjust one of them.', outside.length && outside.length + ' house(s) of this grid are outside it (they stay in this grid; check them).'].filter(Boolean);
+      if (msgs.length && !(await ask('Check the boundary', '<ul>' + msgs.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul><p>Save anyway?</p>', []))) return;
+      await S.save('grids', {id: g.id, boundary: ring, boundaryAreaM2: Math.round(BD.area(ring)), boundaryBy: (me() || {}).name || '', boundaryAt: new Date().toISOString(), centre: g.centre || BD.centroid(ring)});
+      toast('Boundary saved.'); doSync(false); route();
+    };
+    /** Tap corners on the map (or add GPS points while walking); returns the ring to done(). */
+    const drawRing = (msg, done, startGps) => {
+      const pts = [], line = L.polygon([], {color: '#B42318', weight: 3, dashArray: '4 4'}).addTo(map), dots = L.layerGroup().addTo(map);
+      $('#bdbar', card).hidden = false; $('#bdtools', card).hidden = true;
+      const redraw = () => { line.setLatLngs(pts); dots.clearLayers(); pts.forEach((p) => L.circleMarker(p, {radius: 5, color: '#B42318'}).addTo(dots)); $('#bdmsg', card).textContent = msg + ' · ' + pts.length + ' corner(s)' + (pts.length >= 3 ? ' · ' + (BD.area(pts) / 1e4).toFixed(2) + ' ha' : ''); };
+      const add = (e) => { pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); redraw(); };
+      map.on('click', add);
+      const end = () => { map.off('click', add); map.removeLayer(line); map.removeLayer(dots); $('#bdbar', card).hidden = true; $('#bdtools', card).hidden = false; };
+      $('#bdundo', card).onclick = () => { pts.pop(); redraw(); };
+      $('#bdgps', card).onclick = async () => { try { const p = await PF.gps(); if (p.acc > 25) toast('GPS ±' + Math.round(p.acc) + ' m: wait in the open for a better fix.'); pts.push([+p.lat.toFixed(6), +p.lon.toFixed(6)]); redraw(); map.panTo([p.lat, p.lon]); } catch (e) { toast(e.message); } };
+      $('#bdno', card).onclick = end;
+      $('#bdok', card).onclick = () => { if (pts.length < 3) return toast('At least 3 corners.'); const r = pts.slice(); end(); done(r); };
+      if (startGps) $('#bdgps', card).click();
+      redraw(); card.scrollIntoView({block: 'nearest'});
+    };
+    $('#bddraw', card).onclick = () => drawRing('Tap each corner of the grid in order (roads, lanes and canals make good edges)', saveBoundary);
+    $('#bdwalk', card).onclick = () => drawRing('Walk round the grid; at each corner tap "Add my position"', saveBoundary, true);
+    if ($('#bdgeo', card)) $('#bdgeo', card).onclick = () => PF.saveFile(g.code + '-boundary.geojson', JSON.stringify({type: 'FeatureCollection', features: [BD.toGeoJSON(g)]}), 'application/geo+json');
+    $('#bdimp', card).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const polys = BD.fromGeoJSON(JSON.parse(await f.text()));
+        if (!polys.length) return toast('No polygons in that file.');
+        if (polys.length === 1 && !BD.matchGrid(polys[0].props, grids)) return saveBoundary(polys[0].ring);
+        let n = 0;
+        for (const p of polys) { const m = BD.matchGrid(p.props, grids); if (m) { await S.save('grids', {id: m.id, boundary: p.ring, boundaryAreaM2: Math.round(BD.area(p.ring)), boundaryBy: (me() || {}).name || '', boundaryAt: new Date().toISOString(), centre: m.centre || BD.centroid(p.ring)}); n++; } }
+        toast(n + ' grid boundaries set (matched by the code in the file).'); doSync(false); route();
+      } catch (x) { toast(x.message); }
+    };
+    $('#bdosm', card).onclick = async () => {
+      const box = BD.bbox(g.boundary, centre, g.boundary ? 100 : 600);
+      if (!(await ask('Get roads, water and buildings', '<p class="sub">Downloads OpenStreetMap data (© OpenStreetMap contributors, ODbL) for this grid\'s area from the Overpass service. Only the map area is sent, nothing about people. Kept on the phone and synced, so it works offline. It can take up to a minute.</p>'))) return;
+      toast('Downloading…');
+      try {
+        const o = BD.parseOverpass(await BD.overpass(BD.overpassQuery(box), fetch.bind(window), 3000));
+        const keep = (x) => !g.boundary || (x.ring ? BD.inside(BD.centroid(x.ring), g.boundary) || x.ring.some(([lat, lon]) => BD.inside({lat, lon}, g.boundary)) : x.line.some(([lat, lon]) => BD.inside({lat, lon}, g.boundary)));
+        await S.save('layers', {id: 'ly_' + g.id, gridId: g.id, roads: o.roads.filter(keep).slice(0, 1500), water: o.water.filter(keep).slice(0, 500), fetchedAt: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL)'});
+        let nb = 0;
+        const known = new Set(bld.map((x) => x.osmId).filter(Boolean));
+        for (const x of o.buildings) {
+          const c = BD.centroid(x.ring);
+          if (known.has(x.osmId) || !(g.boundary ? BD.inside(c, g.boundary) : C.distance(c, centre) <= 600) || bld.some((y) => y.ring && BD.inside(c, y.ring))) continue;
+          await S.save('buildings', {gridId: g.id, lat: c.lat, lon: c.lon, ring: x.ring, areaM2: Math.round(BD.area(x.ring) * 10) / 10, osmId: x.osmId, source: 'OpenStreetMap'}); nb++;
+        }
+        toast(`Roads ${o.roads.filter(keep).length}, water ${o.water.filter(keep).length}, new building outlines ${nb}.`); doSync(false); route();
+      } catch (x) { toast(x.message); }
+    };
+    $('#bdmatch', card).onclick = async () => {
+      const m = BD.matchHouses(b.houses, bld, 10);
+      for (const x of m) { await S.save('buildings', {id: x.buildingId, houseId: x.houseId}); await S.save('houses', {id: x.houseId, buildingId: x.buildingId}); }
+      toast(m.length ? m.length + ' house(s) matched to their building outline.' : 'No new matches (a house must stand inside an outline, or within 10 m of one).'); route();
+    };
+    const oh = q('outline') && S.get('houses', q('outline'));
+    if (oh) drawRing('Tap the corners of house ' + oh.houseNo + "'s building", async (ring) => {
+      if (BD.area(ring) > 2000 && !(await ask('Check the outline', '<p>This outline is ' + GI.sqft(BD.area(ring)) + ' sq ft (' + Math.round(BD.area(ring)) + ' m²): bigger than one house usually is. Zoom in and draw only this building\'s roof edge.</p><p>Save anyway?</p>'))) return;
+      const c = BD.centroid(ring), old = bld.find((x) => x.houseId === oh.id);
+      if (old) await S.save('buildings', {id: old.id, houseId: null});
+      const nb = await S.save('buildings', {gridId: g.id, lat: c.lat, lon: c.lon, ring, areaM2: Math.round(BD.area(ring) * 10) / 10, houseId: oh.id, source: 'drawn', drawnBy: (me() || {}).name || ''});
+      await S.save('houses', {id: oh.id, buildingId: nb.id}); toast('Outline saved: ' + GI.sqft(BD.area(ring)) + ' sq ft.'); go('#/house/' + oh.id);
+    });
+    if (oh && C.hasPoint(oh)) map.setView([oh.lat, oh.lon], 19);
+  }
   function tabMap(t, b) {
     const bld = S.list('buildings', {gridId: b.grid.id});
     const linked = bld.filter((x) => x.houseId).length;
@@ -410,11 +504,11 @@
       try {
         const text = await file.text();
         const all = /\.(geo)?json$/i.test(file.name) ? GI.parseGeoJSON(JSON.parse(text)) : GI.parseOpenBuildings(text);
-        const keep = GI.nearGrid(all, centre, 600, 0.7, 15);
+        const keep = b.grid.boundary ? GI.nearGrid(all, centre, 5000, 0.7, 15).filter((x) => BD.inside(x, b.grid.boundary)) : GI.nearGrid(all, centre, 600, 0.7, 15);
         const known = new Set(bld.map((x) => x.lat + ',' + x.lon));
         let n = 0;
         for (const x of keep) if (!known.has(x.lat + ',' + x.lon)) { await S.save('buildings', Object.assign({gridId: b.grid.id, source: file.name}, x)); n++; }
-        toast(`Imported ${n} buildings within 600 m (from ${all.length} in the file).`); route();
+        toast(`Imported ${n} buildings ${b.grid.boundary ? 'inside the grid boundary' : 'within 600 m'} (from ${all.length} in the file).`); route();
       } catch (x) { toast(x.message); }
     });
     const pts = [];
@@ -467,6 +561,7 @@
     const wa = L.layerGroup();
     for (const h of b.houses.filter(C.hasPoint)) { if (!h.water) continue; const far = +h.waterTime > 30, piped = h.water === 'Piped into house'; L.circleMarker([h.lat, h.lon], {radius: 8, color: '#fff', weight: 2, fillOpacity: 0.95, fillColor: piped ? '#1F5F9E' : far ? '#B42318' : '#7FB3D5'}).bindPopup('House ' + esc(h.houseNo) + '<br>' + esc(h.water) + (h.waterTime ? '<br>' + h.waterTime + ' min round trip' : '') + (h.waterDistance ? ', ' + h.waterDistance + ' m' : '')).addTo(wa); }
     over['Drinking-water access'] = wa;
+    mapBoundaryTools(t, b, centre, over);
     L.control.layers(bases, over, {collapsed: true}).addTo(map);
     if (pts.length > 1) map.fitBounds(pts, {padding: [30, 30], maxZoom: 18});
   }
@@ -807,7 +902,7 @@
       return f.join(' ');
     };
     view.innerHTML = `<div class="card"><div class="row sb"><div><h1>House ${esc(h.houseNo)}</h1><p class="sub">${esc(g.code)} · ${living.length} people · ${esc(h.houseType || '')} · ${lastV ? 'last visit ' + fmt(lastV) : 'not visited yet'}</p></div>
-      <div class="row"><button class="btn" id="nochange">✓ Revisit: no change</button><a class="btn ghost" href="#/edit/house/${id}">Edit house</a><a class="btn ghost" href="#/cards?house=${id}">🪪 QR cards</a></div>${(() => { const d = STY.houseDistances(h, S.list('places', {gridId: h.gridId})); const k = Object.keys(d); return k.length ? '<p class="sub">Nearest: ' + k.map((x) => esc(Q.PLACE_TYPES[x].icon + ' ' + Q.PLACE_TYPES[x].label.split(' (')[0].split(' / ')[0]) + ' ' + C.distanceText(d[x]) + (d[x] > Q.PLACE_TYPES[x].nearMax ? ' <span class="pill warn">far</span>' : '')).join(' · ') + '</p>' : ''; })()}</div>
+      <div class="row"><button class="btn" id="nochange">✓ Revisit: no change</button><a class="btn ghost" href="#/edit/house/${id}">Edit house</a><a class="btn ghost" href="#/cards?house=${id}">🪪 QR cards</a>${(() => { const ob = S.list('buildings').find((x) => x.houseId === id && !x.deleted); return ob ? `<a class="btn ghost" href="#/grid/${h.gridId}/map?outline=${id}">🏠 Outline ${ob.areaM2 ? GI.sqft(ob.areaM2) + ' sq ft' : ''} (redraw)</a>` : `<a class="btn ghost" href="#/grid/${h.gridId}/map?outline=${id}">✏ Draw building outline</a>`; })()}</div>${(() => { const d = STY.houseDistances(h, S.list('places', {gridId: h.gridId})); const k = Object.keys(d); return k.length ? '<p class="sub">Nearest: ' + k.map((x) => esc(Q.PLACE_TYPES[x].icon + ' ' + Q.PLACE_TYPES[x].label.split(' (')[0].split(' / ')[0]) + ' ' + C.distanceText(d[x]) + (d[x] > Q.PLACE_TYPES[x].nearMax ? ' <span class="pill warn">far</span>' : '')).join(' · ') + '</p>' : ''; })()}</div>
       <div class="row">${crowd.overcrowded ? `<span class="pill red">Overcrowded: ${crowd.perRoom ?? '-'} per room, ${crowd.sqftPer ?? '-'} sq ft per person</span>` : crowd.perRoom ? `<span class="pill ok">${crowd.perRoom} per room</span>` : ''}
         ${+h.containersPositive > 0 ? `<span class="pill red">Larvae in ${h.containersPositive} of ${h.containersWet} containers (${fmt(h.entoDate)})</span>` : h.entoDate ? `<span class="pill ok">No larvae (${fmt(h.entoDate)})</span>` : ''}
         ${h.water ? `<span class="pill">${esc(h.water)}</span>` : ''}${h.toilet ? `<span class="pill${h.toilet === 'Open defecation' ? ' red' : ''}">${esc(h.toilet)}</span>` : ''}${h.fuel ? `<span class="pill${/Wood|Coal|Kerosene/.test(h.fuel) ? ' warn' : ''}">${esc(h.fuel)}</span>` : ''}</div>
@@ -1818,7 +1913,7 @@
   }
   const geoLink = (r) => (C.hasPoint(r) ? `<a class="btn small ghost" href="geo:${r.lat},${r.lon}?q=${r.lat},${r.lon}">🧭 Open in maps</a>` : '');
   const thumb = (ph) => (ph ? `<img src="${ph}" alt="" class="thumb">` : '');
-  const nearestGrid = (pt) => { const gs = S.list('grids'); if (!gs.length) return null; if (!C.hasPoint(pt)) return gs[0]; return gs.slice().sort((a, b) => C.distance(pt, a.centre || C.centre(S.list('houses', {gridId: a.id})) || pt) - C.distance(pt, b.centre || C.centre(S.list('houses', {gridId: b.id})) || pt))[0]; };
+  const nearestGrid = (pt) => { const gs = S.list('grids'); if (!gs.length) return null; if (!C.hasPoint(pt)) return gs[0]; const bg = BD.gridOf(pt, gs); if (bg.inside) return bg.grid; return gs.slice().sort((a, b) => C.distance(pt, a.centre || C.centre(S.list('houses', {gridId: a.id})) || pt) - C.distance(pt, b.centre || C.centre(S.list('houses', {gridId: b.id})) || pt))[0]; };
 
   /* ---------- joining: a family, shop or department phone asks; a volunteer (or the admin) approves ---------- */
   function joinCard() {
@@ -3029,6 +3124,7 @@
         taken: {houseNoTaken: houses.filter((h) => h.id !== id).map((h) => +h.houseNo)},
         onSave: async (v) => {
           const warn = GI.gpsWarnings(v.gps, g.centre || C.centre(houses), houses.filter((x) => x.id !== id));
+          if (g.boundary && C.hasPoint(v.gps) && !BD.inside(v.gps, g.boundary)) { const other = BD.gridOf(v.gps, S.list('grids')); warn.push('This point is outside grid ' + g.code + "'s boundary" + (other.inside ? ', inside grid ' + other.grid.code : '') + '.'); }
           if (warn.length && !(await ask('Check the location', '<ul>' + warn.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul><p>Save anyway?</p>', []))) return;
           const rec = Object.assign({}, v, gpsToPoint(v.gps), {gridId, formVersion: FORM_VERSION}); delete rec.gps;
           if (bd) rec.buildingId = bd.id;

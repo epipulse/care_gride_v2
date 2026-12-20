@@ -141,3 +141,5 @@ When the photo step is built, it works like this:
 - [ ] NAS admin account has a strong password and 2-step login; the NAS is not exposed to the internet except through the tunnel.
 - [ ] Encrypted backup recovery code is kept on paper with the PI, not on the NAS.
 - [ ] Data stays in India (NAS on site; Firestore in Mumbai).
+
+- `layers` (one per grid, id `ly_<gridId>`): roads and water bodies from OpenStreetMap (ODbL) for the grid map. Grid records carry `boundary` ([[lat, lon], ...]), `boundaryAreaM2`, `boundaryBy`, `boundaryAt`; building records carry `ring`, `houseId` and `source` (Open Buildings, OpenStreetMap or drawn).
