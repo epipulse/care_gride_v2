@@ -165,9 +165,28 @@
 
   /** May a phone with this scope receive this record? Returns the record (possibly trimmed) or null.
       scope: {mode: 'team'|'family'|'shop'|'agency', familyId, shopId, agency} */
-  function readable(scope, r) {
+  /** Collections that belong to no one grid: every team phone gets them. */
+  const GRID_FREE = ['staff', 'grids', 'formdefs', 'govdata', 'placetypes', 'config', 'catalog', 'shopinfo', 'shopgrade', 'joins', 'facilities', 'stores', 'stockmoves', 'facreports', 'faccheck', 'otlist', 'consults', 'messages', 'links'];
+  /** The grid a record belongs to: its gridId, else that of its house, family, person or place (get(id) looks a record up). null = no one grid. */
+  function gridOfRecord(r, get, depth) {
+    if (!r || GRID_FREE.includes(r.col) || (depth || 0) > 4) return null;
+    if (r.gridId) return r.gridId;
+    for (const k of ['houseId', 'familyId', 'personId', 'placeId', 'animalId']) {
+      const p = r[k] && get ? get(r[k]) : null;
+      const g = p && gridOfRecord(p, get, (depth || 0) + 1);
+      if (g) return g;
+    }
+    return null;
+  }
+  /** scope.grids (team): null = all grids; an array = only records of those grids, plus records of no one grid. get(id) looks records up. */
+  function readable(scope, r, get) {
     if (!r) return null;
-    if (scope.mode === 'team') return TEAM_HIDDEN.includes(r.col) ? null : r;
+    if (scope.mode === 'team') {
+      if (TEAM_HIDDEN.includes(r.col)) return null;
+      if (!Array.isArray(scope.grids)) return r;
+      const g = gridOfRecord(r, get);
+      return !g || scope.grids.includes(g) ? r : null;
+    }
     if (scope.mode === 'family') {
       if (PUBLIC.includes(r.col)) return r;
       if (r.col === 'opd') return r.familyId && r.familyId === scope.familyId && r.shareWithFamily !== false ? forFamily(r) : null;
@@ -263,5 +282,5 @@
   const consultState = (c) => (c.status === 'closed' ? 'closed' : c.followUp && c.followUp.date && !c.followUp.done ? 'followup' : c.status === 'advised' ? 'advised' : c.status === 'seen' ? 'seen' : 'waiting');
 
   return {forFamily, EVENT_FIELDS, CONSULT_TO, CONSULT_URGENCY, CONSULT_ACTIONS, CONSULT_CLINIC_FIELDS, snapshot, consultState, AGENCIES, REPORT_KINDS, FAMILY_CHANGES, REQUEST_KINDS, EMERGENCY, ORDER_NEXT, canMove, shopGrade, creditBook, salesSummary, orderTotal, orderToPurchase,
-    shopsFor, agencyQueue, inbox, readable, writable, forAgency, SENDS, RECEIVES, TEAM_HIDDEN};
+    shopsFor, agencyQueue, inbox, GRID_FREE, gridOfRecord, readable, writable, forAgency, SENDS, RECEIVES, TEAM_HIDDEN};
 });

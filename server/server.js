@@ -84,12 +84,20 @@ setInterval(flushDevices, 30e3).unref();
 function newDevice(o) {
   const token = 'cgd_' + crypto.randomBytes(24).toString('base64url');
   const d = {id: 'dv_' + crypto.randomBytes(6).toString('hex'), name: String(o.name || '').slice(0, 80), mode: o.mode, familyId: o.familyId || null, shopId: o.shopId || null, facilityId: o.facilityId || null,
-    agency: o.agency || null, hash: hash(token), created: new Date().toISOString(), lastSeen: null, syncs: 0, revoked: false, joinId: o.joinId || null};
+    agency: o.agency || null, grids: Array.isArray(o.grids) && o.grids.length ? o.grids : null, hash: hash(token), created: new Date().toISOString(), lastSeen: null, syncs: 0, revoked: false, joinId: o.joinId || null};
   dev.devices.push(d); saveDevices(true);
   log('New ' + d.mode + ' device: ' + d.name + ' (' + d.id + ')');
   return {device: d, token};
 }
-function scopeOf(d) { return {mode: d.mode, familyId: d.familyId, shopId: d.shopId, agency: d.agency, facilityId: d.facilityId}; }
+function scopeOf(d) { return {mode: d.mode, familyId: d.familyId, shopId: d.shopId, agency: d.agency, facilityId: d.facilityId, gridCodes: d.mode === 'team' && Array.isArray(d.grids) && d.grids.length ? d.grids : null}; }
+const getRec = (id) => { const x = records.get(id); return x ? x.rec : null; };
+/** A team phone's grids: those on its own token (enforced; grid codes), narrowed to what the phone asks for (asked = grid ids, or null for all). null = all grids. */
+function teamGrids(scope, asked) {
+  let set = null;
+  if (scope.gridCodes) { const want = scope.gridCodes.map((c) => String(c).toUpperCase()); set = [...records.values()].map((x) => x.rec).filter((r) => r.col === 'grids' && !r.deleted && (want.includes(String(r.code || '').toUpperCase()) || want.includes(String(r.id).toUpperCase()))).map((r) => r.id); }
+  if (Array.isArray(asked)) { const a = asked.map(String).slice(0, 200); set = set ? set.filter((x) => a.includes(x)) : a; }
+  return set;
+}
 
 /** A team phone (or the admin) approved or rejected a join: issue the token for the phone to collect. */
 function settleJoin(j) {
@@ -133,8 +141,8 @@ function handleSync(req, res, who) {
     if (err) return send(res, 400, {error: 'bad json'});
     const since = +j.since || 0, device = String(j.device || '').slice(0, 80);
     const got = accept(Array.isArray(j.changes) ? j.changes : [], device, who.scope);
-    const out = [];
-    if (who.scope.mode !== 'limited') for (const x of records.values()) if (x.seq > since && x.from !== device) { const r = CM.readable(who.scope, x.rec); if (r) out.push(r); }
+    const out = [], scope = who.scope.mode === 'team' ? Object.assign({}, who.scope, {grids: teamGrids(who.scope, j.grids)}) : who.scope;
+    if (scope.mode !== 'limited') for (const x of records.values()) if (x.seq > since && x.from !== device) { const r = CM.readable(scope, x.rec, getRec); if (r) out.push(r); }
     if (who.device) { who.device.lastSeen = new Date().toISOString(); who.device.syncs++; saveDevices(); }
     send(res, 200, {accepted: got, cursor: seq, records: out});
   });
@@ -222,9 +230,9 @@ function handleAdmin(req, res, url) {
   if (p === '/devices' && M === 'GET') return send(res, 200, {devices: dev.devices.map((d) => Object.assign({}, d, {hash: undefined}))});
   if (p === '/devices' && M === 'POST') return withBody((j) => {
     if (!['family', 'shop', 'agency', 'clinic', 'team'].includes(j.mode)) return send(res, 400, {error: 'mode'});
-    if (j.mode === 'team') return send(res, 400, {error: 'Team phones use the team token (SYNC_TOKEN).'});
+    const grids = j.mode === 'team' ? String(j.grids || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean).slice(0, 50) : null;
     if ((j.mode === 'family' && !j.familyId) || (j.mode === 'shop' && !j.shopId) || (j.mode === 'agency' && !CM.AGENCIES[j.agency]) || (j.mode === 'clinic' && !j.facilityId)) return send(res, 400, {error: 'Give the family code, shop code, department or facility.'});
-    const {device, token} = newDevice({name: j.name, mode: j.mode, familyId: String(j.familyId || '').replace(/^CG:F:/i, '') || null, shopId: String(j.shopId || '').replace(/^CG:L:/i, '') || null, agency: j.agency, facilityId: j.mode === 'clinic' ? String(j.facilityId) : null});
+    const {device, token} = newDevice({name: j.name, mode: j.mode, grids, familyId: String(j.familyId || '').replace(/^CG:F:/i, '') || null, shopId: String(j.shopId || '').replace(/^CG:L:/i, '') || null, agency: j.agency, facilityId: j.mode === 'clinic' ? String(j.facilityId) : null});
     send(res, 200, {device: Object.assign({}, device, {hash: undefined}), token});
   });
   let m = p.match(/^\/devices\/(dv_[a-f0-9]+)\/revoke$/);

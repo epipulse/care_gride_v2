@@ -3257,6 +3257,7 @@
       <div class="card"><h2>Sync</h2><p class="sub">Everything is saved on this phone first. Upload sends it to your team's CareGrid server (laptop, office PC, NAS or cloud). ${pend} change(s) waiting · last sync ${last ? new Date(last).toLocaleString('en-IN') : 'never'}.</p>
       ${settings.training ? '<p class="pill warn">Sync is off in training mode.</p>' : `<div class="field"><label>Server address</label><input id="surl" type="url" placeholder="http://192.168.1.10:8790" value="${esc(s.url)}"></div>
       <div class="field"><label>Sync token</label><input id="stok" type="password" value="${esc(s.token)}"></div>
+      ${useMode() === 'team' ? (() => { const mine = S.list('grids').filter((g) => g.staffId && g.staffId === settings.staffId); return `<div class="field"><label>Data on this phone</label><select id="sgrids"><option value="mine">Only my grids (${mine.length ? esc(mine.map((g) => g.code).join(', ')) : 'none assigned yet'})</option><option value="all">All grids (supervisor, office)</option></select><div class="hint">Field phones keep only the houses, families and reports of the grids assigned to the person signed in. Less data on each phone, less exposure if a phone is lost, faster sync. Forms, staff, grid list and facility data come to every team phone. Changing this downloads again from the server.</div></div>`; })() : ''}
       <div class="field"><label>Daily upload time</label><input id="sat" type="time" value="${esc(s.uploadAt)}"><div class="hint">Recommended 17:00, after field work, on office Wi-Fi. The app also uploads when it opens if the last upload missed this time.</div></div>
       <div class="row"><button class="btn" id="ssave">Save and sync now</button></div>`}</div>
       <div class="card"><h2>Map background</h2><p class="sub">Streets (OpenStreetMap) and satellite (Esri) are built in. To use another licensed tile service (e.g. Google Map Tiles API with your key, or Bhuvan), paste its XYZ address with {z}/{x}/{y}.</p>
@@ -3269,8 +3270,11 @@
     bindUseCard();
     $('#train').addEventListener('click', () => { settings.training = !settings.training; settings.staffId = ''; saveSettings(); location.hash = '#/'; location.reload(); });
     if ($('#demo')) $('#demo').addEventListener('click', loadDemo);
+    if ($('#sgrids')) $('#sgrids').value = syncGridMode();
     if ($('#ssave')) $('#ssave').addEventListener('click', async () => {
-      Object.assign(settings.sync, {mode: $('#surl').value ? 'http' : 'none', url: $('#surl').value.trim(), token: $('#stok').value.trim(), uploadAt: $('#sat').value || '17:00'}); saveSettings();
+      Object.assign(settings.sync, {mode: $('#surl').value ? 'http' : 'none', url: $('#surl').value.trim(), token: $('#stok').value.trim(), uploadAt: $('#sat').value || '17:00'});
+      if ($('#sgrids')) settings.syncGrids = $('#sgrids').value;
+      saveSettings();
       await doSync(true); settingsScreen();
     });
     $('#tsave').addEventListener('click', () => { settings.tiles = $('#turl').value.trim(); settings.tilesName = $('#tname').value.trim() || 'Custom'; saveSettings(); toast('Saved. See the Map tab layers button.'); });
@@ -3301,9 +3305,34 @@
     if (settings.training) { if (loud) toast('No sync in training mode.'); return; }
     if (settings.sync.mode !== 'http') { if (loud) go('#/settings'); return; }
     $('#syncbtn').textContent = 'Syncing…';
-    try { const m = useMode(); const r = await SY.run(S, m === 'team' ? settings.sync : Object.assign({}, settings.sync, {only: CM.SENDS[m] || SHOP_COLS, receive: CM.RECEIVES[m] || []})); toast(`Synced: ${r.sent} sent, ${r.received} received.`); } catch (e) { if (loud) toast('Sync failed: ' + e.message + ' Data is safe on this phone.'); }
+    try {
+      const m = useMode();
+      if (m === 'team') {
+        // A team phone keeps only its own grids (unless set to all grids). When the set changes, download again from the start and drop what is no longer ours.
+        let sent = 0, got = 0, dropped = 0;
+        for (let round = 0; round < 2; round++) {
+          const want = syncGrids(), key = JSON.stringify(want), changed = key !== ((await S.getMeta('gridsKey')) || 'null');
+          if (round && !changed) break;
+          if (changed) await S.setMeta('cursor', 0);
+          const r = await SY.run(S, Object.assign({}, settings.sync, {grids: want}));
+          sent += r.sent; got += r.received;
+          if (changed) { dropped += await tidyGrids(want); await S.setMeta('gridsKey', key); }
+        }
+        toast(`Synced: ${sent} sent, ${got} received${dropped ? ', ' + dropped + ' records of other grids removed from this phone' : ''}.`);
+      } else { const r = await SY.run(S, Object.assign({}, settings.sync, {only: CM.SENDS[m] || SHOP_COLS, receive: CM.RECEIVES[m] || []})); toast(`Synced: ${r.sent} sent, ${r.received} received.`); }
+    } catch (e) { if (loud) toast('Sync failed: ' + e.message + ' Data is safe on this phone.'); }
     $('#syncbtn').textContent = 'Sync';
     scheduleReminders();
+  }
+  /** Which grids this team phone keeps: null = all (supervisors, office); else the ids of the grids assigned to the person signed in. */
+  function syncGridMode() { return settings.syncGrids || (PN.canReset(me()) ? 'all' : 'mine'); }
+  function syncGrids() { return syncGridMode() === 'all' ? null : S.list('grids').filter((g) => g.staffId && g.staffId === settings.staffId).map((g) => g.id).sort(); }
+  /** Remove from this phone (not from the server) records of grids it no longer keeps; never ones still waiting to be sent. */
+  async function tidyGrids(want) {
+    if (!want) return 0;
+    const wait = new Set((await S.pending()).map((c) => c.id)), all = S.dump(), drop = [];
+    for (const c of S.COLLECTIONS) for (const r of all[c] || []) { const g = CM.gridOfRecord(r, S.find); if (g && !want.includes(g) && !wait.has(r.id)) drop.push(r.id); }
+    return S.forget(drop);
   }
   async function autoSync() { if (navigator.onLine !== false && SY.due(settings.sync, await S.getMeta('lastSync'))) doSync(false); }
 

@@ -53,11 +53,11 @@
   async function phones() {
     const {devices} = await api('/devices');
     return `<div class="card"><h2>Add a phone</h2><p class="sub">Team phones (staff, volunteers) use the team token. Families, shops and departments each get their own token: if a phone is lost, revoke just that one. They can also ask to join from the app; a volunteer approves.</p>
-      <div class="row"><select id="dmode"><option value="family">Family</option><option value="shop">Shop</option><option value="agency">Department</option><option value="clinic">Doctor / ANM (facility)</option></select>
-      <input id="dname" placeholder="Name (who has this phone)" class="grow"><input id="dcode" placeholder="Family card (CG:F:…), shop (CG:L:…) or facility code" class="grow">
+      <div class="row"><select id="dmode"><option value="family">Family</option><option value="shop">Shop</option><option value="agency">Department</option><option value="clinic">Doctor / ANM (facility)</option><option value="team">Field staff (own grids only)</option></select>
+      <input id="dname" placeholder="Name (who has this phone)" class="grow"><input id="dcode" placeholder="Family card (CG:F:…), shop (CG:L:…), facility code, or grid codes (NU-G01, NU-G02)" class="grow">
       <select id="dag" hidden>${Object.entries(AG).filter(([k]) => k !== 'health').map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select><button class="btn" id="dadd" type="button">Make token</button></div><div id="dnew"></div></div>
       <div class="card"><h2>Phones (${devices.filter((d) => !d.revoked).length} active)</h2><table><tr><th>Name</th><th>Use</th><th>Last sync</th><th></th></tr>
-      ${devices.slice().reverse().map((d) => `<tr><td>${esc(d.name)}<br><small class="sub">${esc(d.id)} · made ${esc(when(d.created))}</small></td><td>${esc(d.mode)}${d.agency ? ' · ' + esc(AG[d.agency]) : ''}${d.familyId ? '<br><small>family …' + esc(d.familyId.slice(-6)) + '</small>' : ''}${d.shopId ? '<br><small>shop …' + esc(d.shopId.slice(-6)) + '</small>' : ''}${d.facilityId ? '<br><small>facility …' + esc(d.facilityId.slice(-6)) + '</small>' : ''}</td><td>${esc(when(d.lastSeen))}<br><small>${d.syncs} syncs</small></td><td>${d.revoked ? '<span class="pill red">revoked</span>' : `<button class="btn small danger" data-revoke="${d.id}">Revoke</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">None yet.</td></tr>'}</table></div>`;
+      ${devices.slice().reverse().map((d) => `<tr><td>${esc(d.name)}<br><small class="sub">${esc(d.id)} · made ${esc(when(d.created))}</small></td><td>${esc(d.mode)}${d.agency ? ' · ' + esc(AG[d.agency]) : ''}${d.familyId ? '<br><small>family …' + esc(d.familyId.slice(-6)) + '</small>' : ''}${d.shopId ? '<br><small>shop …' + esc(d.shopId.slice(-6)) + '</small>' : ''}${d.facilityId ? '<br><small>facility …' + esc(d.facilityId.slice(-6)) + '</small>' : ''}${d.mode === 'team' ? '<br><small>grids ' + esc((d.grids || ['all']).join(', ')) + '</small>' : ''}</td><td>${esc(when(d.lastSeen))}<br><small>${d.syncs} syncs</small></td><td>${d.revoked ? '<span class="pill red">revoked</span>' : `<button class="btn small danger" data-revoke="${d.id}">Revoke</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">None yet.</td></tr>'}</table></div>`;
   }
   async function joins() {
     const {joins: js} = await api('/joins');
@@ -101,7 +101,7 @@
       $('#dmode').addEventListener('change', m); m();
       on('dadd', async () => {
         const mode = $('#dmode').value, code = $('#dcode').value.trim();
-        const r = await post('/devices', {mode, name: $('#dname').value.trim(), familyId: mode === 'family' ? code : null, shopId: mode === 'shop' ? code : null, agency: mode === 'agency' ? $('#dag').value : null, facilityId: mode === 'clinic' ? code : null});
+        const r = await post('/devices', {mode, name: $('#dname').value.trim(), familyId: mode === 'family' ? code : null, shopId: mode === 'shop' ? code : null, agency: mode === 'agency' ? $('#dag').value : null, facilityId: mode === 'clinic' ? code : null, grids: mode === 'team' ? code : null});
         const msg = `<p class="pill ok">Token made. Enter it on the phone now (Settings → Sync → token, with this server's address). It is not shown again.</p><p><code>${esc(r.token)}</code></p>`;
         await draw(); $('#dnew').innerHTML = msg;
       });

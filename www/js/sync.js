@@ -41,7 +41,7 @@
     const latest = new Map();
     for (const c of pend) if (!cfg.only || cfg.only.includes(c.record && c.record.col)) latest.set(c.id, c.record);
     const since = (await store.getMeta('cursor')) || 0;
-    const res = await http(cfg, {device: store.device, since, changes: [...latest.values()]});
+    const res = await http(cfg, Object.assign({device: store.device, since, changes: [...latest.values()]}, Array.isArray(cfg.grids) ? {grids: cfg.grids} : {}));
     await store.markSent(pend.map((c) => c.seq));
     const got = (res.records || []).filter((r) => !cfg.only || (cfg.receive || []).includes(r.col));
     const received = got.length ? await store.merge(got) : 0;

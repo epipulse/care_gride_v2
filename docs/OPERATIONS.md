@@ -392,3 +392,12 @@ On saving a boundary the app refuses crossed lines and warns when it overlaps an
 **Building outline for each house:** the house page has "✏ Draw building outline" (or "🏠 Outline … sq ft (redraw)"): tap the roof corners on the satellite map. Outlines also come from Google Open Buildings (import on the map tab) and OpenStreetMap; outlines larger than about 2,000 m² are questioned.
 
 **How to demarcate the grids (suggested):** start from the house listing (50-100 houses per grid); draw first boundaries on the satellite map in the office along roads and lanes; walk them with the volunteer and correct; agree them with the ANM / ward member; then freeze them for the study (record the date) and change them only with a note.
+
+## 15. Each team phone keeps only its own grids
+
+Family, shop, department and Doctor / ANM phones already receive only their own records (the server checks every record). Team phones can now be limited too:
+
+- **Settings → Sync → Data on this phone**: "Only my grids" (default for field staff) or "All grids" (default for Supervisor / Admin). "My grids" are the grids whose assigned staff member is the person signed in. Houses, families, people, visits, reports with a family, building outlines and map layers of other grids are not downloaded, and are removed from the phone after the next sync (never anything still waiting to be sent). Forms, staff, the grid list, facility stock and clinic records not tied to a family come to every team phone.
+- When a grid is reassigned, the phone notices at the next sync, downloads its new grids from the start and drops the old ones.
+- This setting saves data and exposure, but the shared team token (SYNC_TOKEN) could still ask for all grids. To **enforce** it, give each field worker their own token: admin page → Phones → "Field staff (own grids only)", with their grid codes (e.g. `NU-G01, NU-G02`). That phone can then never receive other grids, whatever it asks; revoke it when the person leaves. Leave the grid codes empty for a supervisor's phone (all grids).
+- The app itself (screens and forms) is the same for everyone; which screens show depends on the mode chosen at set-up and the person's role.

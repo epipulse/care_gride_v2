@@ -34,6 +34,7 @@
       markSent: (seqs, at) => tx(['outbox'], 'readwrite', (t) => { const s = t.objectStore('outbox'); seqs.forEach((q) => { const g = s.get(q); g.onsuccess = () => { if (g.result) { g.result.sentAt = at; s.put(g.result); } }; }); }),
       getMeta: (k) => tx(['meta'], 'readonly', (t) => t.objectStore('meta').get(k)),
       setMeta: (k, v) => tx(['meta'], 'readwrite', (t) => t.objectStore('meta').put(v, k)),
+      delMany: (ids) => tx(['records'], 'readwrite', (t) => { const s = t.objectStore('records'); ids.forEach((id) => s.delete(id)); }),
       clear: () => tx(['records', 'outbox', 'meta'], 'readwrite', (t) => { ['records', 'outbox', 'meta'].forEach((s) => t.objectStore(s).clear()); })
     };
   }
@@ -44,6 +45,7 @@
       all: async (s) => (s === 'records' ? [...recs.values()] : outbox.slice()),
       put: async (rec, change) => { recs.set(rec.id, JSON.parse(JSON.stringify(rec))); if (change) outbox.push(Object.assign({seq: ++seq}, change)); },
       putMany: async (list) => list.forEach((r) => recs.set(r.id, r)),
+      delMany: async (ids) => ids.forEach((id) => recs.delete(id)),
       markSent: async (seqs, at) => outbox.forEach((c) => { if (seqs.includes(c.seq)) c.sentAt = at; }),
       getMeta: async (k) => meta.get(k), setMeta: async (k, v) => { meta.set(k, v); },
       clear: async () => { recs.clear(); outbox.length = 0; meta.clear(); }
@@ -101,6 +103,10 @@
       if (take.length) await be.putMany(take);
       return take.length;
     }
+    /** Any record by id, whatever its collection. */
+    function find(id) { for (const c of COLLECTIONS) { const r = mem[c].get(id); if (r) return r; } return null; }
+    /** Drop records from this phone only (not a delete: nothing is sent). For data outside this phone's grids. */
+    async function forget(ids) { ids = ids.filter((id) => find(id)); for (const id of ids) { const r = find(id); mem[r.col].delete(id); } if (ids.length) await be.delMany(ids); return ids.length; }
     async function pending() { return (await be.all('outbox')).filter((c) => !c.sentAt); }
     async function outbox() { return be.all('outbox'); }
     /** Everything, for backup and export. */
@@ -114,7 +120,7 @@
       const all = COLLECTIONS.flatMap((c) => (d[c] || []).map((r) => Object.assign({}, r, {col: c})));
       return merge(all);
     }
-    return {COLLECTIONS, load, list, get, save, remove, merge, pending, outbox, dump, restore,
+    return {COLLECTIONS, load, list, get, find, forget, save, remove, merge, pending, outbox, dump, restore,
       markSent: (seqs) => be.markSent(seqs, now()), getMeta: be.getMeta, setMeta: be.setMeta, clear: async () => { await be.clear(); await load(); },
       on: (f) => { listeners.add(f); return () => listeners.delete(f); }, get device() { return device; }};
   }
