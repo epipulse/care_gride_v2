@@ -6,10 +6,11 @@
      #/house/ID  #/person/ID  #/place/ID
      #/new/house?grid=ID  #/new/place?grid=ID&type=T  #/new/person?family=ID  #/new/case?person=ID
      #/edit/KIND/ID           grid | house | family | person | place | facility | staff | env
-     #/facilities  #/staff  #/settings */
+     #/facilities  #/staff  #/settings
+     #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -61,7 +62,10 @@
     for (const k of ['houses', 'places', 'events', 'visits', 'tasks']) b[k] = S.list(k, {gridId});
     b.responses = S.list('responses', {gridId});
     b.allPlaces = b.places;
-    b.allPeople = S.list('people', {gridId});
+    b.allPeople = S.list('people', {gridId}).filter((p) => p.status !== 'merged');
+    b.links = S.list('links', {gridId});
+    b.moves = S.list('stockmoves', {gridId});
+    b.animals = S.list('animals', {gridId});
     b.people = active(b.allPeople);
     return b;
   }
@@ -69,10 +73,10 @@
   function openAlerts(b) {
     const dec = decisionsFor(b.grid.id);
     // the vector module's per-site alerts (with houses in flight range) replace the simpler per-site ones
-    return SV.suggest(b).filter((s) => !s.key.startsWith('breeding_')).concat(VE.suggest(b), AS.scoreActions(b)).filter((s) => !dec[s.key] || (dec[s.key].status === 'dismissed' && dec[s.key].until && dec[s.key].until < C.today()));
+    return SV.suggest(b).filter((s) => !s.key.startsWith('breeding_')).concat(VE.suggest(b), AS.scoreActions(b), WK.suggest(b), PG.suggest(b), AN.suggest(b), (() => { const d = gridFoodData(b); return FD.suggest(b, d.fams, d.purchases, C.today(), d.checks, d.meals); })()).filter((s, i, all) => !all.some((x) => x.replaces === s.key)).filter((s) => !dec[s.key] || (dec[s.key].status === 'dismissed' && dec[s.key].until && dec[s.key].until < C.today()));
   }
   async function logVisit(gridId, kind, targetType, targetId, extra) {
-    return S.save('visits', Object.assign({gridId, kind, targetType, targetId, date: C.today(), formVersion: FORM_VERSION}, extra || {}));
+    return S.save('visits', Object.assign({gridId, kind, targetType, targetId, date: C.today(), formVersion: FORM_VERSION}, settingOf(), extra || {}));
   }
 
   /* =====================================================================
@@ -200,6 +204,7 @@
      Screens
      ===================================================================== */
   async function home() {
+    if (useMode() !== 'team') return useHome();
     crumbs([]);
     const staff = S.list('staff');
     if (!me()) {
@@ -223,12 +228,15 @@
         <p class="sub">Staff: ${esc(st ? st.name : '-')} · Volunteer: ${esc(g.volunteerName || '-')}</p><p><b>${due}</b> visits due today · <b>${al.length}</b> suggested actions</p></a>`;
     };
     const last = await S.getMeta('lastSync'), pend = (await S.pending()).length;
-    view.innerHTML = `<div class="row sb"><h1>My grids</h1><a class="btn small" href="#/edit/grid/new">+ New grid</a></div>
+    const ibn = inboxCount();
+    view.innerHTML = `${ibn ? `<a class="card alert high" href="#/inbox" style="text-decoration:none;color:inherit"><b>📥 ${ibn} new from families, shops, departments and doctors</b><small>Service requests, problem reports, doctors' replies, gifts, fixes to confirm and phones asking to join.</small></a>` : '<p class="sub"><a href="#/inbox">📥 Inbox</a> (empty)</p>'}<div class="row sb"><h1>My grids</h1><a class="btn small" href="#/edit/grid/new">+ New grid</a></div>
+      ${remindersTodayCard()}
       ${mine.length ? `<div class="grid2">${mine.map(card).join('')}</div>` : '<div class="card empty">No grids assigned to you yet. Add one, or ask your supervisor to assign you.</div>'}
       ${others.length ? `<details class="card"><summary><b>Other grids (${others.length})</b></summary><div class="grid2">${others.map(card).join('')}</div></details>` : ''}
-      <div class="card"><div class="row"><a class="btn ghost" href="#/facilities">🏥 Health facilities</a><a class="btn ghost" href="#/staff">👥 Staff & volunteers</a><a class="btn ghost" href="#/forms">📋 Forms & screening</a><a class="btn ghost" href="#/govdata">🏛 Government data</a><a class="btn ghost" href="#/settings">⚙ Settings, backup, export</a></div>
+      <div class="card"><div class="row"><a class="btn ghost" href="#/points">🏅 Points and gifts</a><a class="btn ghost" href="#/reminders">⏰ My reminders</a><a class="btn ghost" href="#/facilities">🏥 Health facilities</a><a class="btn ghost" href="#/staff">👥 Staff & volunteers</a><a class="btn ghost" href="#/forms">📋 Forms & screening</a><a class="btn ghost" href="#/govdata">🏛 Government data</a><a class="btn ghost" href="#/scan">📷 Scan a card</a><a class="btn ghost" href="#/stock">📦 Medicines & supplies</a><a class="btn ghost" href="#/plan">🗓 Manager plan</a><a class="btn ghost" href="#/sitetypes">🧩 Site types</a><a class="btn ghost" href="#/settings">⚙ Settings, backup, export</a></div>
       <p class="sub">Signed in as <b>${esc(me().name)}</b> (${esc(me().role || '')}) · <a href="#" id="switch">switch</a> · ${pend} change(s) waiting to upload · last sync: ${last ? new Date(last).toLocaleString('en-IN') : 'never'}</p></div>`;
     $('#switch').addEventListener('click', (e) => { e.preventDefault(); settings.staffId = ''; saveSettings(); route(); });
+    bindTicks();
   }
 
   async function loadDemo() {
@@ -289,7 +297,8 @@
       <div class="sub"><b>Why:</b> ${esc(s.why)}</div><ul>${s.actions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
       <details class="refs"><summary>References</summary><ul>${refList(s.refs)}</ul></details>
       <div class="row"><button class="btn small" data-accept="${esc(s.key)}">Plan it</button><button class="btn small ghost" data-dismiss="${esc(s.key)}">Not now</button></div></div>`;
-    t.innerHTML = `<div class="card"><h2>Suggested actions (${al.length})</h2><p class="sub">Worked out from this grid's cases, larval surveys, places, vaccines and growth. Each one says why. "Plan it" adds it to the visit plan; a supervisor can review it.</p>
+    const inc = RS.incidents(b);
+    t.innerHTML = `${inc.length ? `<div class="card"><h2>🚨 Field responses (${inc.filter((i) => i.status !== 'verified').length} open)</h2><p class="sub">Started by a breeding site with larvae or a case. The steps tick themselves from what the team records (house visits, inspections, tests, supplies used). A response is verified when the site is negative on recheck or no new case appears in 14 days.</p>${incidentsHtml(inc)}</div>` : ''}<div class="card"><h2>Suggested actions (${al.length})</h2><p class="sub">Worked out from this grid's cases, larval surveys, places, vaccines and growth. Each one says why. "Plan it" adds it to the visit plan; a supervisor can review it.</p>
       ${al.length ? al.map(alertHtml).join('') : '<p class="empty">No suggested actions now.</p>'}</div>
       <div class="card"><div class="row sb"><h2>Planned actions (${tasks.length})</h2><button class="btn small ghost" id="addtask">+ Add a task</button></div>
       <div class="list">${tasks.map((x) => `<div class="item"><span class="ic">✅</span><span class="grow"><b>${esc(x.title)}</b><small>Due ${fmt(x.due)} · ${esc(x.level || '')} · planned by ${esc(x.by || '')}</small><small>${esc(x.detail || '')}</small></span><span class="end"><button class="btn small ghost" data-done="${x.id}">Done</button></span></div>`).join('') || '<p class="empty">None.</p>'}</div></div>
@@ -431,7 +440,8 @@
           <span class="end">${+h.containersPositive > 0 ? '<span class="pill red">larvae</span> ' : ''}${lv ? `<small>${fmt(lv)}</small>` : '<span class="pill warn">not visited</span>'}</span></a>`;
       }).join('') || '<p class="empty">No houses match.</p>';
     };
-    t.innerHTML = `<div class="card"><div class="row"><input id="hq" type="search" placeholder="Search house no., name or HDSS ID" class="grow"><a class="btn" href="#/new/house?grid=${b.grid.id}">+ House</a></div>
+    const waiting = S.list('people').filter((p) => p.unlocated && p.status !== 'merged' && (p.gridId === b.grid.id || (p.area && b.grid.village && LK.nameSim(p.area, b.grid.village) >= 0.8)));
+    t.innerHTML = `${waiting.length ? `<div class="card"><h2>👀 Met elsewhere, house not known (${waiting.length})</h2><p class="sub">Met at a school, workplace, Anganwadi or camp. Ask for them on house visits; matches show on each house page.</p><div class="list">${waiting.map((p) => `<a class="item" href="#/person/${p.id}"><span class="grow"><b>${esc(p.name)} · ${esc(sexAge(p))}</b><small>met at ${esc(p.metAt || '?')}${p.metOn ? ' on ' + fmt(p.metOn) : ''}${p.parentName ? ' · parent / spouse ' + esc(p.parentName) : ''}${p.area ? ' · ' + esc(p.area) : ''}</small></span></a>`).join('')}</div></div>` : ''}<div class="card"><div class="row"><input id="hq" type="search" placeholder="Search house no., name or HDSS ID" class="grow"><a class="btn" href="#/new/house?grid=${b.grid.id}">+ House</a></div>
       <p class="sub">${b.houses.length} of ${b.grid.targetHouseholds || '?'} planned houses mapped.</p><div class="list" id="hl"></div></div>`;
     $('#hq', t).addEventListener('input', (e) => draw(e.target.value));
     draw('');
@@ -441,7 +451,9 @@
     const by = {};
     for (const p of b.places) (by[p.type] = by[p.type] || []).push(p);
     t.innerHTML = `<div class="card"><h2>Add a place</h2><div class="row">${['school', 'anganwadi', 'food', 'water'].map((k) => `<a class="btn small ghost" href="#/govdata?target=places:${k}&grid=${b.grid.id}">⬆ Import ${esc(Q.PLACE_TYPES[k].label.toLowerCase())}s from file</a>`).join('')}</div><div class="opts">${Object.entries(Q.PLACE_TYPES).map(([k, v]) => `<a class="opt" href="#/new/place?grid=${b.grid.id}&type=${k}" style="text-decoration:none;color:inherit">${v.icon} ${esc(v.label)}</a>`).join('')}</div></div>
-      ${Object.entries(by).map(([k, list]) => `<div class="card"><h2>${icon(k)} ${esc(Q.PLACE_TYPES[k].label)} (${list.length})</h2><div class="list">${list.map((p) => `<a class="item" href="#/place/${p.id}"><span class="grow"><b>${esc(p.name || Q.PLACE_TYPES[k].label)}</b><small>${esc(Object.values(p.fields || {}).flat().join(' · '))}</small></span><span class="end">${p.status === 'closed' ? '<span class="pill">closed</span>' : C.placeRisky(p) ? '<span class="pill red">action</span>' : '<span class="pill ok">ok</span>'}<br><small>${fmt(p.inspected)}</small></span></a>`).join('')}</div></div>`).join('') || '<div class="card empty">No places mapped yet.</div>'}`;
+      <p class="sub" style="margin:0 1rem">Need another kind of site (garbage bins, ration shops...)? <a href="#/sitetypes">🧩 Add a site type</a>.</p>
+      ${siteDashboards(b)}
+      ${Object.entries(by).map(([k, list]) => `<div class="card"><h2>${icon(k)} ${esc((Q.PLACE_TYPES[k] || Q.PLACE_TYPES.other).label)} (${list.length})</h2><div class="list">${list.map((p) => `<a class="item" href="#/place/${p.id}"><span class="grow"><b>${esc(p.name || (Q.PLACE_TYPES[k] || Q.PLACE_TYPES.other).label)}</b><small>${esc(Object.values(p.fields || {}).flat().join(' · '))}</small></span><span class="end">${p.status === 'closed' ? '<span class="pill">closed</span>' : C.placeRisky(p) ? '<span class="pill red">action</span>' : '<span class="pill ok">ok</span>'}<br><small>${fmt(p.inspected)}</small></span></a>`).join('')}</div></div>`).join('') || '<div class="card empty">No places mapped yet.</div>'}`;
   }
 
   function tabEnv(t, b) {
@@ -487,7 +499,7 @@
   const LEVEL_COL = {green: '#22744A', yellow: '#C9A227', amber: '#E07A10', red: '#B42318'};
   const scoreLine = (r) => `<b>${esc(r.label || (r.score + ' / ' + r.max))}</b> ${bandPill(r.band)}${(r.items || []).length ? '<br><small>' + esc(r.items.join(' · ')) + '</small>' : ''}`;
   function targetInfo(tType, tId) {
-    if (tType === 'person') { const p = S.get('people', tId); if (!p) return null; return {rec: p, gridId: p.gridId, name: p.name, back: '#/person/' + tId, ctx: Object.assign(AS.personCtx(p), {pregnant: SV.isPregnant(p), conditions: (p.conditions || []).filter((c) => c !== 'none')})}; }
+    if (tType === 'person') { const p = S.get('people', tId); if (!p) return null; return {rec: p, gridId: p.gridId, name: p.name, back: '#/person/' + tId, ctx: Object.assign(AS.personCtx(p), {pregnant: SV.isPregnant(p), conditions: (p.conditions || []).filter((c) => c !== 'none'), vaccineGap: !!p.dob && V.toGive(p).some((x) => x.state === 'overdue' || x.state === 'missed')})}; }
     if (tType === 'house') { const h = S.get('houses', tId); if (!h) return null; const cr = F.crowding(h, active(S.list('people', {houseId: tId})).length); return {rec: h, gridId: h.gridId, name: 'House ' + h.houseNo, back: '#/house/' + tId, ctx: {overcrowded: cr.overcrowded, farWater: +h.waterTime > 30}}; }
     if (tType === 'place') { const p = S.get('places', tId); if (!p) return null; return {rec: p, gridId: p.gridId, name: p.name || 'Place', back: '#/place/' + tId, ctx: {}}; }
     if (tType === 'grid') { const g = S.get('grids', tId); if (!g) return null; return {rec: g, gridId: g.id, name: g.code, back: '#/grid/' + tId + '/scores', ctx: {}}; }
@@ -518,7 +530,7 @@
     if (!r) return;
     const t = AS.SCREENINGS.find((x) => x.id === r.test);
     const bad = /^Abnormal/.test(r.result);
-    await S.save('responses', {formId: 'screening', formTitle: 'Screening: ' + t.label, targetType: 'person', targetId: p.id, gridId: p.gridId, date: C.today(), at: new Date().toISOString(), personName: p.name, values: r,
+    await S.save('responses', {...settingOf(), formId: 'screening', formTitle: 'Screening: ' + t.label, targetType: 'person', targetId: p.id, gridId: p.gridId, date: C.today(), at: new Date().toISOString(), personName: p.name, values: r,
       result: {band: bad ? 'high' : 'low', label: t.label + ': ' + r.result, items: [r.value].filter(Boolean), actions: []}, formVersion: FORM_VERSION});
     if (r.result === 'Abnormal: referred') await S.save('tasks', {gridId: p.gridId, title: `Referral follow-up: ${p.name} (${t.label}${r.value ? ' ' + r.value : ''})`, detail: 'Check they reached ' + (r.referredTo || 'the facility') + ', were confirmed and started treatment.', due: C.addDays(C.today(), 7), level: 'high', status: 'open', source: 'screening', targets: [{type: 'person', id: p.id}]});
     await logVisit(p.gridId, 'screening', 'person', p.id, {test: r.test});
@@ -548,7 +560,7 @@
         const at = new Date().toISOString();
         const result = plain(f.score(vals, Object.assign({}, t.ctx, {when: at})));
         const pt = vals.gps && C.hasPoint(vals.gps) ? {lat: vals.gps.lat, lon: vals.gps.lon} : {};
-        const r = await S.save('responses', Object.assign({formId, formTitle: f.title, targetType: tType, targetId: tId, gridId: t.gridId, date: C.today(), at, values: vals, result, personName: tType === 'person' ? t.rec.name : '', formVersion: FORM_VERSION}, pt));
+        const r = await S.save('responses', Object.assign(settingOf(), {formId, formTitle: f.title, targetType: tType, targetId: tId, gridId: t.gridId, date: C.today(), at, values: vals, result, personName: tType === 'person' ? t.rec.name : '', formVersion: FORM_VERSION}, pt));
         await logVisit(t.gridId, 'assess', tType, tId, {formId});
         toast('Saved: ' + (result.label || result.band + ' risk')); go('#/response/' + r.id);
       }});
@@ -562,10 +574,11 @@
     const qs = f ? f.questions(t ? t.ctx : {}) : [];
     const lbl = (k) => (qs.find((q) => q.key === k) || {label: k}).label;
     const acts = r.result.actions || [];
-    view.innerHTML = `<div class="card"><h1>${esc(r.formTitle)}</h1><p class="sub">${esc(t ? t.name : '')} · ${fmt(r.date)} · by ${esc(r.by || '')}</p>
+    view.innerHTML = `<div class="card"><h1>${esc(r.formTitle)}</h1><p class="sub">${esc(t ? t.name : '')} · ${fmt(r.date)} · by ${esc(r.by || '')}${r.setting ? ' · at ' + esc(r.setting) : ''}</p>
       <p>${scoreLine(r.result)}</p>
       ${acts.length ? `<h2>What to do</h2><ul>${acts.map((a) => `<li>${esc(a.text)}</li>`).join('')}</ul><details class="refs"><summary>References</summary><ul>${refList([...new Set([].concat(...acts.map((a) => a.refs || [])))])}</ul></details>
       <div class="row"><button class="btn" id="plan">Plan these actions</button></div>` : '<p class="sub">No action needed from this assessment.</p>'}
+      ${(r.result.tests || []).length ? `<h2>Where to get the tests</h2><table class="vtable">${WK.testFacilities(r.result.tests, (t && (C.hasPoint(t.rec) ? t.rec : S.get('houses', t.rec.houseId))) || (g.centre || {}), S.list('facilities')).map((x) => `<tr><td>${esc(x.label)}</td><td>${x.facility ? esc(x.facility.name) + ' · ' + C.distanceText(x.distance) : `<span class="pill warn">no mapped facility with ${esc(x.service || 'this test')}</span>`}</td></tr>`).join('')}</table><p class="sub">Facilities offering a test are set in Health facilities → Services (Spirometry, Audiometry, X-ray, Lab, ESI).</p>` : ''}
       <div class="row">${r.formId !== 'screening' ? `<a class="btn ghost" href="#/assess/${r.formId}/${r.targetType}/${r.targetId}">Repeat</a>` : ''}${t ? `<a class="btn ghost" href="${t.back}">Back</a>` : ''}</div></div>
       <details class="card"><summary><b>Answers</b></summary><dl class="kv">${Object.entries(r.values).map(([k, v]) => `<dt>${esc(lbl(k))}</dt><dd>${esc(Array.isArray(v) ? v.map((x) => (x === 'none' ? 'None' : x)).join(', ') : v && typeof v === 'object' ? (v.lat ? (+v.lat).toFixed(5) + ', ' + (+v.lon).toFixed(5) : JSON.stringify(v)) : v)}</dd>`).join('')}</dl></details>`;
     const p = $('#plan');
@@ -611,6 +624,18 @@
         ${stat(persL.length ? Math.round((persL.filter((r) => /tobacco/i.test((r.result.items || []).join())).length / persL.length) * 100) + '%' : null, 'tobacco users (' + persL.length + ' asked)')}
         ${stat(persL.filter((r) => /AUDIT-C/.test((r.result.items || []).join())).length, 'hazardous drinking (AUDIT-C)')}
         ${stat(persL.filter((r) => /PHQ-2/.test((r.result.items || []).join())).length, 'possible depression (PHQ-2)')}</div></div>
+      ${animalsScoreCard(b)}${foodScoreCard(b)}
+      ${(() => { const w = WK.gridWork(b); return `<div class="card"><h2>🏭 Workplaces and occupational health</h2><div class="stats">
+        ${stat(w.workplaces, 'workplaces mapped')}${stat(w.assessed, 'with OSH checklist')}${stat(w.highGap, 'with major gaps', w.highGap ? 'red' : '')}${stat(w.workersInWorkplaces, 'workers in them')}
+        ${stat(w.peopleAsked, 'people with work history')}${stat(w.vgdfExposed, 'exposed to vapours, gases, dusts, fumes', w.vgdfExposed ? 'warn' : '')}${stat(w.withSymptoms, 'with respiratory symptoms', w.withSymptoms ? 'red' : '')}${stat(w.preplacement, 'pre-placement checks')}</div>
+        ${w.byExposure.length ? '<p class="sub">Exposures: ' + w.byExposure.map((x) => esc(x.label.split(' (')[0]) + ' ' + x.n).join(' · ') + '</p>' : ''}
+        <p class="sub">Map a workplace under Places → Workplace, then fill the OSH checklist and the industrial hygiene walk-through there. Fill "Work and exposure history" on each adult (choose "Pre-placement" before a new job).</p></div>`; })()}
+      ${(() => { const c = PG.withReasons(PG.coverage(b.people), b.responses); return `<div class="card"><h2>💉 Vaccination coverage survey (children 12-23 months: ${c.children12to23})</h2><div class="stats">
+        ${stat(c.BCG == null ? null : c.BCG + '%', 'BCG')}${stat(c.Penta1 == null ? null : c.Penta1 + '%', 'Penta-1')}${stat(c.Penta3 == null ? null : c.Penta3 + '%', 'Penta-3')}${stat(c.MR1 == null ? null : c.MR1 + '%', 'MR-1')}
+        ${stat(c.fullyImmunised == null ? null : c.fullyImmunised + '%', 'fully immunised', c.fullyImmunised != null && c.fullyImmunised < 90 ? 'warn' : '')}${stat(c.dropoutPenta1to3 == null ? null : c.dropoutPenta1to3 + '%', 'drop-out Penta-1 to 3', c.dropoutPenta1to3 > 10 ? 'red' : '')}
+        ${stat(c.MR2 == null ? null : c.MR2 + '%', 'MR-2 (24-35 m: ' + c.children24to35 + ')')}${stat(c.zeroDose, 'zero-dose children', c.zeroDose ? 'red' : '')}${stat(c.cardSeen == null ? null : c.cardSeen + '%', 'records from card (not recall)')}</div>
+        ${c.asked ? '<p class="sub">Reasons for missed doses (' + c.asked + ' children): ' + Object.entries(c.reasonGroups).map(([k, n]) => k.toLowerCase() + ' ' + n).join(' · ') + '. Top: ' + c.reasons.slice(0, 3).map(([k, n]) => esc(k) + ' (' + n + ')').join(', ') + '</p>' : '<p class="sub">Ask "Reasons for missed vaccines" on the page of each child with a due or missed vaccine.</p>'}
+        <p class="sub">Worked out from every child's vaccine record, like a coverage survey but for the whole grid (WHO coverage survey indicators).</p></div>`; })()}
       <div class="card"><h2>🏠 House risk scores</h2><p class="sub">0-100 from the environment checklist, behaviour checklist, larvae, crowding, water and fuel / toilet. Parts not yet assessed are left out.</p>
       <div class="list">${gs.houses.slice().sort((a, c) => (c.score ?? -1) - (a.score ?? -1)).map((h) => `<a class="item" href="#/house/${h.id}"><span class="ic">🏠</span><span class="grow"><b>House ${esc(h.houseNo)}</b></span><span class="end">${h.score == null ? bandPill('unknown') : bandPill(h.band, h.score + ' / 100')}</span></a>`).join('')}</div></div>
       ${g2.length ? `<div class="card"><h2>Grid forms</h2><div class="list">${g2.map((s) => `<a class="item" href="#/assess/${s.formId}/grid/${b.grid.id}"><span class="ic">${s.icon}</span><span class="grow"><b>${esc(s.title)}</b><small>${esc(s.reason)}</small></span></a>`).join('')}</div></div>` : ''}`;
@@ -711,7 +736,7 @@
     const g = S.get('grids', h.gridId);
     crumbs([[g.code, '#/grid/' + g.id + '/houses'], ['House ' + h.houseNo, '']]);
     const fams = S.list('families', {houseId: id});
-    const ppl = S.list('people', {houseId: id});
+    const ppl = S.list('people', {houseId: id}).filter((p) => p.status !== 'merged');
     const living = active(ppl);
     const crowd = F.crowding(h, living.length);
     const lastV = S.list('visits', {targetId: id}).map((v) => v.date).sort().slice(-1)[0];
@@ -728,17 +753,19 @@
       return f.join(' ');
     };
     view.innerHTML = `<div class="card"><div class="row sb"><div><h1>House ${esc(h.houseNo)}</h1><p class="sub">${esc(g.code)} · ${living.length} people · ${esc(h.houseType || '')} · ${lastV ? 'last visit ' + fmt(lastV) : 'not visited yet'}</p></div>
-      <div class="row"><button class="btn" id="nochange">✓ Revisit: no change</button><a class="btn ghost" href="#/edit/house/${id}">Edit house</a></div></div>
+      <div class="row"><button class="btn" id="nochange">✓ Revisit: no change</button><a class="btn ghost" href="#/edit/house/${id}">Edit house</a><a class="btn ghost" href="#/cards?house=${id}">🪪 QR cards</a></div>${(() => { const d = STY.houseDistances(h, S.list('places', {gridId: h.gridId})); const k = Object.keys(d); return k.length ? '<p class="sub">Nearest: ' + k.map((x) => esc(Q.PLACE_TYPES[x].icon + ' ' + Q.PLACE_TYPES[x].label.split(' (')[0].split(' / ')[0]) + ' ' + C.distanceText(d[x]) + (d[x] > Q.PLACE_TYPES[x].nearMax ? ' <span class="pill warn">far</span>' : '')).join(' · ') + '</p>' : ''; })()}</div>
       <div class="row">${crowd.overcrowded ? `<span class="pill red">Overcrowded: ${crowd.perRoom ?? '-'} per room, ${crowd.sqftPer ?? '-'} sq ft per person</span>` : crowd.perRoom ? `<span class="pill ok">${crowd.perRoom} per room</span>` : ''}
         ${+h.containersPositive > 0 ? `<span class="pill red">Larvae in ${h.containersPositive} of ${h.containersWet} containers (${fmt(h.entoDate)})</span>` : h.entoDate ? `<span class="pill ok">No larvae (${fmt(h.entoDate)})</span>` : ''}
         ${h.water ? `<span class="pill">${esc(h.water)}</span>` : ''}${h.toilet ? `<span class="pill${h.toilet === 'Open defecation' ? ' red' : ''}">${esc(h.toilet)}</span>` : ''}${h.fuel ? `<span class="pill${/Wood|Coal|Kerosene/.test(h.fuel) ? ' warn' : ''}">${esc(h.fuel)}</span>` : ''}</div>
       ${(() => { const r = AS.houseRisk(h, {responses: S.list('responses', {targetId: id}), crowding: crowd}); return r.score == null ? '' : `<p>House risk score: ${bandPill(r.band, r.score + ' / 100' + (r.complete ? '' : ' (partly assessed)'))}</p>`; })()}
       <div class="row"><button class="btn small ghost" id="ento">🦟 Container check</button><a class="btn small ghost" href="#/new/case?house=${id}">🤒 Report illness</a><a class="btn small ghost" href="#/new/family?house=${id}">+ Family</a></div></div>
       ${formsCard('house', h, {overcrowded: crowd.overcrowded, farWater: +h.waterTime > 30})}
+      ${metElsewhereCard(h, ppl)}
+      ${animalsCard(h)}
       ${fams.map((f) => {
         const members = ppl.filter((p) => p.familyId === f.id).sort((a, c) => (F.isActive(c) - F.isActive(a)) || a.personNo - c.personNo);
-        return `<div class="card fam"><div class="row sb"><div><h2>Family of ${esc(f.head)}</h2><p class="sub">${esc(f.rationCard || '')} · PM-JAY ${esc(f.pmjay || '-')} · consent ${esc(f.consent || '-')}</p></div>
-          <div class="row"><a class="btn small" href="#/new/person?family=${f.id}">+ Person</a><a class="btn small ghost" href="#/edit/family/${f.id}">Edit</a><button class="btn small ghost" data-movefam="${f.id}">Move family</button></div></div>
+        return `<div class="card fam"><div class="row sb"><div><h2>Family of ${esc(f.head)}</h2><p class="sub">${esc(f.rationCard || '')} · PM-JAY ${esc(f.pmjay || '-')} · consent ${esc(f.consent || '-')}</p>${famFoodLine(f)}</div>
+          <div class="row"><a class="btn small" href="#/new/person?family=${f.id}">+ Person</a><a class="btn small ghost" href="#/food/${f.id}">🧺 Food</a><a class="btn small ghost" href="#/edit/family/${f.id}">Edit</a><button class="btn small ghost" data-movefam="${f.id}">Move family</button></div></div>
           <div class="list">${members.map((p) => `<a class="item${F.isActive(p) ? '' : ' left'}" href="#/person/${p.id}"><span class="ic">${p.sex === 'F' ? '👩' : '👨'}</span><span class="grow"><b>${esc(p.name)}</b><small>${esc(p.relation || '')} · ${esc(sexAge(p))} · ${esc(p.hdssId || '')}</small><small>${flags(p)}</small></span></a>`).join('') || '<p class="empty">No members yet.</p>'}</div></div>`;
       }).join('') || `<div class="card empty">No family recorded. <a href="#/new/family?house=${id}">Add the family living here</a>.</div>`}`;
     $('#nochange').addEventListener('click', async () => { await logVisit(h.gridId, 'house', 'house', id, {note: 'No change'}); toast('Visit saved: no change.'); route(); });
@@ -751,6 +778,8 @@
       toast(+r.pos ? 'Saved. Larvae found: show the family how to empty and cover containers.' : 'Saved. No larvae.'); route();
     });
     $$('[data-movefam]').forEach((x) => x.addEventListener('click', () => moveFamily(x.dataset.movefam)));
+    bindAnimals(h);
+    bindMetElsewhere(h, ppl);
   }
 
   /** Pick a house in my grids (for moves). */
@@ -770,11 +799,166 @@
     toast('Family moved. HDSS IDs stay the same.'); go('#/house/' + r.h.id);
   }
 
+
+  /* ---------- one person, many settings (home, work, school, Anganwadi) ---------- */
+  let atPlace = null; // the place this screen was opened from (?at=), so forms record where they were done
+  const settingOf = () => (atPlace ? {setting: atPlace.name || Q.PLACE_TYPES[atPlace.type].label, settingType: atPlace.type, placeId: atPlace.id} : {setting: 'Home visit'});
+  const parentName = (p) => { const f = S.get('families', p.familyId); return f && f.head !== p.name ? f.head : ''; };
+  const liveLinks = () => S.list('links').filter((l) => !l.deleted);
+  function placesCard(p) {
+    const ls = LK.placesOf(p.id, liveLinks());
+    return `<div class="card"><div class="row sb"><h2>🔗 Also seen at</h2><button class="btn small ghost" id="addlink">+ Link to a workplace / school / Anganwadi</button></div>
+      ${ls.length ? '<div class="list">' + ls.map((l) => { const pl = S.get('places', l.placeId) || {}; const open = LK.isOpen(l); return `<div class="item"><span class="ic">${icon(pl.type)}</span><span class="grow"><b><a href="#/place/${pl.id}">${esc(pl.name || '?')}</a> · ${esc(l.role)}</b><small>${l.idNo ? esc(l.idNo) + ' · ' : ''}since ${fmt(l.since)}${open ? '' : ' · ended ' + fmt(l.until)}</small></span>${open ? `<span class="end"><button class="btn small ghost" data-endlink="${l.id}">Ended</button></span>` : ''}</div>`; }).join('') + '</div>' : '<p class="sub">Not linked to any place. Link the person where they work, study or attend, so checks done there are counted here and not repeated.</p>'}
+      ${(() => { const c = LK.settingsSeen(S.list('responses', {targetId: p.id}), S.list('visits', {targetId: p.id})); const k = Object.keys(c); return k.length > 1 || (k.length && k[0] !== 'Home visit') ? '<p class="sub">Checks done: ' + k.map((x) => esc(x) + ' ' + c[x]).join(' · ') + '</p>' : ''; })()}</div>`;
+  }
+  function dupCard(p) {
+    if (p.status === 'merged') return `<div class="alert"><b>Merged</b><span>This record was merged into <a href="#/person/${p.mergedInto}">the main record</a>.</span></div>`;
+    const m = LK.findMatches({id: p.id, name: p.name, sex: p.sex, dob: p.dob, phone: p.phone, parent: parentName(p), gridId: p.gridId}, S.list('people').filter((x) => x.id !== p.id), {parentOf: parentName, min: 70, limit: 3});
+    if (!m.length) return '';
+    return `<div class="card"><h2>👥 Possibly the same person</h2><p class="sub">Met in another place and entered again? Merge keeps one record (the one with a house), combines vaccines, growth and conditions, and moves all forms, visits and links to it.</p><div class="list">${m.map((x) => `<div class="item"><span class="grow"><b>${esc(x.person.name)} · ${esc(sexAge(x.person))}</b><small>${x.person.houseId ? 'House ' + esc((S.get('houses', x.person.houseId) || {}).houseNo || '?') + ' · ' + esc((S.get('grids', x.person.gridId) || {}).code || '') : 'House not known' + (x.person.metAt ? ' · met at ' + esc(x.person.metAt) : '')} · ${esc(x.why.join(', '))}</small></span><span class="end"><span class="pill ${x.score >= 85 ? 'red' : 'warn'}">${x.score}%</span> <button class="btn small" data-merge="${x.person.id}">Same person: merge</button></span></div>`).join('')}</div></div>`;
+  }
+  async function mergePeople(aId, bId) {
+    const r = LK.merge(S.get('people', aId), S.get('people', bId));
+    const data = {events: S.list('events'), visits: S.list('visits'), responses: S.list('responses'), links: S.list('links'), tasks: S.list('tasks')};
+    await S.save('people', r.keep);
+    await S.save('people', r.drop);
+    for (const x of LK.relink(r.dropId, r.keepId, data)) await S.save(x.collection, x.patch);
+    toast('Merged. One record now.'); go('#/person/' + r.keepId);
+  }
+  function bindPersonLinks(p) {
+    const add = $('#addlink');
+    if (add) add.addEventListener('click', async () => {
+      const yrs = p.dob ? C.ageDays(p.dob) / 365.25 : 30, first = yrs < 6 ? ['anganwadi', 'school'] : yrs < 19 ? ['school', 'anganwadi', 'workplace'] : ['workplace', 'camp'];
+      go('#/placefind?types=' + [...new Set(first.concat(Object.keys(LK.ROLES)))].filter((k) => Q.PLACE_TYPES[k]).join(',') + '&link=' + p.id + '&grid=' + p.gridId);
+    });
+    if (q('linkto') && S.get('places', q('linkto'))) linkRole(p, S.get('places', q('linkto')));
+    $$('[data-endlink]').forEach((b) => b.addEventListener('click', async () => { await S.save('links', {id: b.dataset.endlink, until: C.today()}); toast('Link ended (history kept).'); route(); }));
+    $$('[data-merge]').forEach((b) => b.addEventListener('click', async () => { if (confirm('Merge these two records into one? This cannot be split again automatically.')) await mergePeople(p.id, b.dataset.merge); }));
+    if (atPlace) $$('a[href^="#/assess/"]').forEach((a) => { a.setAttribute('href', a.getAttribute('href') + '?at=' + atPlace.id); });
+  }
+  async function linkRole(p, pl) {
+    const R = LK.ROLES[pl.type];
+    if (!R) return;
+    const r2 = await ask('Role of ' + p.name + ' at ' + (pl.name || ''), '', [{key: 'role', label: 'Role', type: 'select', options: R.roles}].concat(R.idLabel ? [{key: 'idNo', label: R.idLabel}] : []));
+    if (!r2) return go('#/person/' + p.id);
+    await S.save('links', LK.makeLink(p, pl, r2.role, {idNo: r2.idNo || ''}));
+    toast('Linked to ' + (pl.name || 'the place') + '.'); go('#/person/' + p.id);
+  }
+
+  /* ---------- "is it one of these?": places already in the app, nearest first ---------- */
+  let lastFix = null; // {lat, lon, at}
+  function placeFindScreen() {
+    const types = (q('types') || q('type') || '').split(',').filter((t) => Q.PLACE_TYPES[t]);
+    const link = q('link') && S.get('people', q('link')), gridId = q('grid') || (link && link.gridId);
+    const g = S.get('grids', gridId);
+    const house = link && link.houseId && S.get('houses', link.houseId);
+    let from = lastFix && Date.now() - lastFix.at < 5 * 60e3 ? {point: lastFix, label: 'your location'} : house && C.hasPoint(house) ? {point: house, label: 'the person\'s house'} : g && g.centre ? {point: g.centre, label: 'the grid centre'} : {point: null, label: ''};
+    const label = types.length === 1 ? Q.PLACE_TYPES[types[0]].label.toLowerCase() : 'place';
+    crumbs([[g ? g.code : 'Places', g ? '#/grid/' + g.id + '/places' : ''], [link ? 'Link ' + link.name : 'Add a ' + label, '']]);
+    view.innerHTML = `<div class="card"><h1>${link ? '🔗 Where does ' + esc(link.name) + ' study / work?' : '📍 Is it one of these?'}</h1>
+      <p class="sub">${link ? 'Schools, workplaces, Anganwadis and camps already in the app' : 'Places of this kind already in the app (mapped by your team or imported from government lists)'}, nearest first. Pick one so everyone uses the same record; add a new one only if it is not here.</p>
+      <div class="row"><input id="pq" type="search" class="grow" placeholder="Type part of the name or code"><button class="btn ghost" id="pgps" type="button">📍 Use my location</button></div>
+      <p class="sub" id="pfrom"></p>
+      ${types.length > 1 ? `<div class="row" id="ptypes">${types.map((t) => `<label class="opt"><input type="checkbox" value="${t}" checked>${esc(Q.PLACE_TYPES[t].icon + ' ' + Q.PLACE_TYPES[t].label)}</label>`).join('')}</div>` : ''}
+      <div class="list" id="pres"></div>
+      <div class="row">${types.map((t) => `<a class="btn ghost" href="#/new/place?grid=${gridId || ''}&type=${t}&checked=1${link ? '&link=' + link.id : ''}">+ Not listed: add a new ${esc(Q.PLACE_TYPES[t].icon + ' ' + Q.PLACE_TYPES[t].label.toLowerCase())}</a>`).join('')}</div>
+      ${types.some((t) => ['school', 'anganwadi'].includes(t)) && gridId ? `<p class="sub">Tip: import the full school (UDISE+) or Anganwadi list once from <a href="#/govdata?grid=${gridId}">⬆ Government data</a>, so volunteers pick instead of typing.</p>` : ''}</div>`;
+    const draw = () => {
+      const on = $('#ptypes') ? $$('#ptypes input').filter((x) => x.checked).map((x) => x.value) : types;
+      const list = LK.nearbyPlaces(from.point, S.list('places'), {types: on, q: $('#pq').value, limit: 25});
+      $('#pfrom').textContent = from.point ? 'Distances from ' + from.label + '.' : 'No location yet: tap Use my location, or type the name.';
+      $('#pres').innerHTML = list.map((x) => { const T = Q.PLACE_TYPES[x.place.type] || Q.PLACE_TYPES.other; const pg = S.get('grids', x.place.gridId);
+        return `<div class="item"><span class="ic">${T.icon}</span><span class="grow"><b>${esc(x.place.name || T.label)}</b><small>${esc(T.label)}${pg ? ' · ' + esc(pg.code) : ''}${(x.place.fields || {}).code ? ' · code ' + esc(x.place.fields.code) : ''}${x.place.source ? ' · imported' : ''}</small></span>
+          <span class="end">${x.d != null ? `<span class="pill${x.likelySame ? ' ok' : ''}">${esc(C.distanceText(x.d))}${x.likelySame ? ' · probably here' : ''}</span> ` : ''}${link ? `<button class="btn small" data-pick="${x.place.id}">Pick</button>` : `<a class="btn small" href="#/place/${x.place.id}">This one</a>`}</span></div>`; }).join('') || '<p class="empty">None found. Add a new one below.</p>';
+      $$('[data-pick]').forEach((b) => b.addEventListener('click', () => linkRole(link, S.get('places', b.dataset.pick))));
+    };
+    const locate = (loud) => {
+      if (!navigator.geolocation) { if (loud) toast('No GPS on this device.'); return; }
+      $('#pfrom').textContent = 'Finding your location…';
+      navigator.geolocation.getCurrentPosition((pos) => {
+        lastFix = {lat: pos.coords.latitude, lon: pos.coords.longitude, at: Date.now()};
+        if (!document.body.contains($('#pres') || document.createElement('i'))) return;
+        from = {point: lastFix, label: 'your location (±' + Math.round(pos.coords.accuracy) + ' m)'}; draw();
+      }, () => { if (loud) toast('Location not available: using ' + (from.label || 'names only') + '.'); draw(); }, {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
+    };
+    $('#pq').addEventListener('input', draw);
+    if ($('#ptypes')) $('#ptypes').addEventListener('change', draw);
+    $('#pgps').addEventListener('click', () => locate(true));
+    draw();
+    if (!link && !(lastFix && Date.now() - lastFix.at < 5 * 60e3)) locate(false);
+  }
+
+  /** Roster and linked facility for a workplace / school / Anganwadi. */
+  function rosterCard(pl) {
+    const R = LK.ROLES[pl.type];
+    const rows = LK.roster(pl.id, liveLinks(), (id) => S.get('people', id));
+    const byRole = {};
+    for (const x of rows) byRole[x.link.role] = (byRole[x.link.role] || 0) + 1;
+    return `<div class="card"><div class="row sb"><h2>👥 People here (${rows.length})</h2><div class="row"><button class="btn small" id="addppl">+ Add / find a person</button><a class="btn small ghost" href="#/scan?at=${pl.id}">📷 Scan card</a>${RC.REGISTERS[pl.type] ? `<a class="btn small ghost" href="#/register/${pl.id}">📄 Health register</a>` : ''}<a class="btn small ghost" href="#/cards?place=${pl.id}">🪪 Cards</a></div></div>
+      <p class="sub">${Object.entries(byRole).map(([k, n]) => esc(k) + ' ' + n).join(' · ') || 'No one linked yet.'} Open a person from here to fill forms: they are saved on the person, marked as done here.</p>
+      <div class="list">${rows.map(({link, person: x}) => { const due = AS.screeningsDue ? '' : ''; return `<a class="item" href="#/person/${x.id}?at=${pl.id}"><span class="ic">${x.sex === 'F' ? '👩' : '👨'}</span><span class="grow"><b>${esc(x.name)} · ${esc(sexAge(x))}</b><small>${esc(link.role)}${link.idNo ? ' · ' + esc(link.idNo) : ''} · ${x.houseId ? 'House ' + esc((S.get('houses', x.houseId) || {}).houseNo || '?') + ', ' + esc((S.get('grids', x.gridId) || {}).code || '') : '<span class="pill warn">house not known</span>'}</small></span></a>`; }).join('')}</div></div>`;
+  }
+  function facilityLinkCard(pl) {
+    const R = LK.ROLES[pl.type];
+    if (!R.service && !R.facilityWhy) return '';
+    const fac = S.list('facilities');
+    const linked = pl.facilityId && S.get('facilities', pl.facilityId);
+    const sug = LK.suggestFacility(pl, fac);
+    return `<div class="card"><div class="row sb"><h2>✚ Health facility for this place</h2><button class="btn small ghost" id="setfac">${linked ? 'Change' : 'Link a facility'}</button></div>
+      ${linked ? `<p><b>${esc(linked.name)}</b> · ${esc(C.levelOf(linked.level).label)}${C.hasPoint(pl) && C.hasPoint(linked) ? ' · ' + C.distanceText(C.distance(pl, linked)) : ''}</p>` : sug ? `<p class="sub">Not linked. Nearest suitable: <b>${esc(sug.name)}</b>${sug.d != null ? ' (' + C.distanceText(sug.d) + ')' : ''}.</p>` : '<p class="sub">No facility mapped yet.</p>'}
+      <p class="sub">${esc(R.facilityWhy)} Referrals and test locations for people here use this facility.</p></div>`;
+  }
+  function bindRoster(pl) {
+    const b = $('#addppl');
+    if (b) b.addEventListener('click', () => findPersonDialog(pl));
+    const f = $('#setfac');
+    if (f) f.addEventListener('click', async () => {
+      const fac = S.list('facilities').map((x) => Object.assign({}, x, {d: C.hasPoint(pl) && C.hasPoint(x) ? C.distance(pl, x) : Infinity})).sort((a, c) => a.d - c.d);
+      if (!fac.length) return toast('Add health facilities first.');
+      const r = await ask('Health facility for ' + (pl.name || ''), '', [{key: 'f', label: 'Facility (nearest first)', type: 'select', options: fac.map((x) => [x.id, x.name + ' · ' + C.levelOf(x.level).label + (x.d < Infinity ? ' · ' + C.distanceText(x.d) : '')]), value: pl.facilityId}]);
+      if (!r) return;
+      await S.save('places', {id: pl.id, facilityId: r.f}); toast('Facility linked.'); route();
+    });
+  }
+  function findPersonDialog(pl) {
+    const R = LK.ROLES[pl.type];
+    const d = $('#dlg'), body = $('#dlgbody');
+    body.innerHTML = `<h2>Add a person at ${esc(pl.name || '')}</h2><p class="sub">Search first: the person may already be in the app from a house visit or another place.</p>
+      <div class="field"><label for="fp_name">Name</label><input id="fp_name" autocomplete="off"></div>
+      <div class="row"><div class="field grow"><label for="fp_age">Age (years)</label><input id="fp_age" type="number" inputmode="numeric"></div><div class="field grow"><label for="fp_sex">Sex</label><select id="fp_sex"><option value="">?</option><option value="F">Female</option><option value="M">Male</option></select></div></div>
+      <div class="row"><div class="field grow"><label for="fp_phone">Phone</label><input id="fp_phone" type="tel"></div><div class="field grow"><label for="fp_parent">Father / mother / husband name</label><input id="fp_parent"></div></div>
+      <div class="row"><div class="field grow"><label for="fp_area">Village / area where they live</label><input id="fp_area"></div><div class="field grow"><label for="fp_idkind">ID they carry (optional)</label><select id="fp_idkind"><option value="">None</option><option value="pen">School PEN / UDISE ID</option><option value="rchId">MCP / RCH ID</option><option value="abha">ABHA number</option><option value="eshram">e-Shram UAN</option><option value="esiNo">ESI number</option></select></div><div class="field grow"><label for="fp_idval">ID number</label><input id="fp_idval"></div></div>
+      <div class="field"><label for="fp_role">Role here</label><select id="fp_role">${R.roles.map((x) => '<option>' + esc(x) + '</option>').join('')}</select></div>
+      ${R.idLabel ? `<div class="field"><label for="fp_id">${esc(R.idLabel)}</label><input id="fp_id"></div>` : ''}
+      <div id="fp_res" class="list"></div>
+      <div class="row"><button class="btn ghost" type="button" id="fp_new">Not found: add as new (house not known yet)</button><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>`;
+    const val = (k) => ($('#fp_' + k) || {}).value || '';
+    const all = S.list('people').filter((x) => x.status !== 'merged');
+    const draw = () => {
+      const idq = val('idkind') && val('idval').trim() ? {[val('idkind')]: val('idval').trim()} : {};
+      if (val('name').trim().length < 3 && !idq[val('idkind')]) { $('#fp_res').innerHTML = ''; return; }
+      const m = LK.findMatches(Object.assign({name: val('name'), age: val('age'), sex: val('sex'), phone: val('phone'), parent: val('parent'), gridId: pl.gridId}, idq), all, {parentOf: parentName, min: 45});
+      const linked = new Set(LK.roster(pl.id, liveLinks(), (id) => S.get('people', id)).map((x) => x.person.id));
+      $('#fp_res').innerHTML = m.map((x) => `<div class="item"><span class="grow"><b>${esc(x.person.name)} · ${esc(sexAge(x.person))}</b><small>${x.person.houseId ? 'House ' + esc((S.get('houses', x.person.houseId) || {}).houseNo || '?') + ' · ' + esc((S.get('grids', x.person.gridId) || {}).code || '') : 'house not known'} · ${esc(x.why.join(', '))}</small></span><span class="end"><span class="pill ${x.score >= 85 ? 'ok' : 'warn'}">${x.score}%</span> ${linked.has(x.person.id) ? '<span class="pill">already here</span>' : `<button class="btn small" type="button" data-pick="${x.person.id}">This is the person: link</button>`}</span></div>`).join('') || '<p class="sub">No match yet.</p>';
+      $$('[data-pick]', body).forEach((bt) => bt.addEventListener('click', async () => { await S.save('links', LK.makeLink(S.get('people', bt.dataset.pick), pl, val('role'), {idNo: val('id')})); d.close(); toast('Linked to the existing record.'); route(); }));
+    };
+    ['name', 'age', 'sex', 'phone', 'parent', 'idval', 'idkind'].forEach((k) => $('#fp_' + k).addEventListener('input', draw));
+    $('#fp_new').addEventListener('click', async () => {
+      if (val('name').trim().length < 2) return toast('Enter the name.');
+      const age = +val('age');
+      const dob = val('age') !== '' ? C.addDays(C.today(), -Math.round(age * 365.25)) : '';
+      const p = await S.save('people', Object.assign({name: val('name').trim(), sex: val('sex'), dob, dobApprox: !!dob, phone: val('phone'), gridId: pl.gridId, houseId: null, familyId: null, status: 'active', unlocated: true, metAt: pl.name || '', metAtId: pl.id, metOn: C.today(), parentName: val('parent'), area: val('area').trim(), formVersion: FORM_VERSION}, val('idkind') && val('idval').trim() ? {[val('idkind')]: val('idval').trim()} : {}));
+      await S.save('links', LK.makeLink(p, pl, val('role'), {idNo: val('id')}));
+      d.close(); toast('Added. Give a QR card now; the house visit will find them through the card, the ID, or the parent\'s name.'); go('#/person/' + p.id + '?at=' + pl.id);
+    });
+    d.onclose = null; d.returnValue = ''; d.showModal();
+  }
+
   function personScreen(id) {
     const p = S.get('people', id);
     if (!p) return notFound();
     const h = S.get('houses', p.houseId), g = S.get('grids', p.gridId), fam = S.get('families', p.familyId);
-    crumbs([[g.code, '#/grid/' + g.id + '/houses'], ['House ' + (h ? h.houseNo : '?'), '#/house/' + p.houseId], [p.name, '']]);
+    crumbs([[g.code, '#/grid/' + g.id + '/houses'], h ? ['House ' + h.houseNo, '#/house/' + p.houseId] : ['House not known yet', ''], [p.name, '']]);
     const age = C.ageDays(p.dob);
     const vs = p.dob && age < 7 * 365.25 ? V.status(p) : [];
     const gr = (p.growth || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -785,18 +969,23 @@
     const pnc = p.delivered && C.daysBetween(p.delivered, C.today()) <= 45;
     view.innerHTML = `<div class="card"><div class="row sb"><div><h1>${esc(p.name)}</h1><p class="sub">${esc(p.relation || '')} in family of ${esc(fam ? fam.head : '-')} · ${esc(sexAge(p))}${p.dob ? ' · born ' + fmt(p.dob) : ''}</p></div><a class="btn small ghost" href="#/edit/person/${id}">Edit</a></div>
       <div class="hdss">${esc(p.hdssId || 'No HDSS ID')}</div>
+      ${atPlace ? `<div class="alert"><b>Seen at ${esc(atPlace.name || '')}</b><span>Forms and screenings filled now are saved on this person and marked as done at ${esc(atPlace.name || 'this place')}. <a href="#/place/${atPlace.id}">Back to the place</a></span></div>` : ''}
+      ${p.unlocated ? `<div class="alert"><b>House not known yet</b><span>Met at ${esc(p.metAt || 'a place')}${p.parentName ? ' · parent / spouse: ' + esc(p.parentName) : ''}. ${p.area ? ' · lives in ' + esc(p.area) : ''}. Every house page in the area lists people met elsewhere who may live there. Or at the house: ↔ Move to another family / house (gives the HDSS ID), or merge below if already there. A QR card given now makes this one scan.</span></div>` : ''}
       ${!F.isActive(p) ? `<div class="alert"><b>${p.status === 'died' ? 'Died' : 'Left'} on ${fmt(p.exit.date)}</b><span>${esc(p.exit.reason)}</span></div>` : ''}
       <div class="row">${F.isActive(p) ? `<button class="btn small ghost" id="mv">↔ Move to another family / house</button><button class="btn small ghost" id="split">New family from this person</button><button class="btn small ghost" id="exit">Left / died</button>` : '<button class="btn small" id="back">Came back / rejoin</button>'}
-        <a class="btn small ghost" href="#/new/case?person=${id}">🤒 Report illness</a></div></div>
+        <a class="btn small ghost" href="#/new/case?person=${id}">🤒 Report illness</a><a class="btn small ghost" href="#/record/${id}">📄 Health record</a><a class="btn small ghost" href="#/cards?person=${id}">🪪 QR card</a></div>${idLine(p)}</div>
       ${preg ? `<div class="card"><h2>🤰 Pregnancy</h2><p>${Math.floor(C.daysBetween(p.lmp, C.today()) / 7)} weeks · EDD ${fmt(C.addDays(p.lmp, 280))}</p><p class="sub">ANC visits: ${vis.filter((v) => v.kind === 'anc').map((v) => fmt(v.date)).join(', ') || 'none recorded'}</p><button class="btn small" data-visit="anc">ANC contact done today</button></div>` : ''}
       ${pnc ? `<div class="card"><h2>👶 Newborn & postnatal care</h2><p>Delivered ${fmt(p.delivered)} (day ${C.daysBetween(p.delivered, C.today())})</p><p class="sub">Visits: ${vis.filter((v) => v.kind === 'pnc').map((v) => fmt(v.date)).join(', ') || 'none'}</p><button class="btn small" data-visit="pnc">Home visit done today</button></div>` : ''}
       ${conds.length ? `<div class="card"><h2>💊 Follow-up: ${esc(conds.join(', '))}</h2><p class="sub">Last: ${fmt((vis.find((v) => v.kind === 'ncd') || {}).date) || 'never'}</p><button class="btn small" data-visit="ncd">Follow-up done today (drugs, BP / sugar checked)</button></div>` : ''}
       ${vs.length ? `<div class="card"><div class="row sb"><h2>💉 Vaccines</h2><button class="btn small ghost" id="card">Card seen: all up to date</button></div><table class="vtable">${vs.map((v) => `<tr><td>${esc(v.label)}</td><td class="${v.state}">${v.state === 'given' ? '✓ ' + fmt(v.givenOn) : (v.state === 'missed' ? 'past age limit: catch-up as advised by MO' : esc(v.state) + ' · ' + fmt(v.due))}</td><td>${['due', 'overdue', 'upcoming'].includes(v.state) ? `<button class="btn small ghost" data-vax="${v.id}">Given today</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
       ${p.dob && age < 1826 ? `<div class="card"><h2>📏 Growth</h2><div class="row"><input id="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight kg"><input id="ht" type="number" step="0.1" inputmode="decimal" placeholder="${G.position(age) === 'lying' ? 'Length (lying) cm' : 'Height (standing) cm'}"><input id="mu" type="number" step="0.1" inputmode="decimal" placeholder="MUAC cm"${age < 183 ? ' hidden' : ''}></div><div id="z" class="zline">Measure ${G.position(age) === 'lying' ? 'lying down (under 2 years)' : 'standing (2 years and over)'}.</div><button class="btn small" id="savegrowth">Save measurement</button>
         <table class="vtable">${gr.map((m) => { const a = G.assess({ageDays: C.ageDays(p.dob, m.date), sex: p.sex, weightKg: m.weightKg, heightCm: m.heightCm, measured: m.measured, muacCm: m.muacCm}); return `<tr><td>${fmt(m.date)}</td><td>${m.weightKg || '-'} kg · ${m.heightCm || '-'} cm${m.muacCm ? ' · MUAC ' + m.muacCm : ''}</td><td>WAZ ${a.waz ?? '-'} · HAZ ${a.haz ?? '-'} · WHZ ${a.whz ?? '-'}</td><td>${a.flags.map((f) => `<span class="pill ${f.level === 'red' ? 'red' : 'warn'}">${f.code}</span>`).join(' ')}</td></tr>`; }).join('')}</table></div>` : ''}
-      ${F.isActive(p) ? screeningCard(p) + formsCard('person', p, Object.assign(AS.personCtx(p), {pregnant: preg, conditions: conds})) : ''}
+      ${dupCard(p)}${incidentCard('person', id, p.gridId)}${placesCard(p)}${F.isActive(p) ? consultsCard(p) + medsCard(p) : ''}
+      ${F.isActive(p) ? screeningCard(p) + formsCard('person', p, Object.assign(AS.personCtx(p), {bitten: S.list('events').some((e) => e.personId === p.id && e.syndrome === 'dogbite') || S.list('responses', {targetId: p.id}).some((x) => x.formId === 'animal_bite'), pregnant: preg, conditions: conds, vaccineGap: !!p.dob && age < 5 * 365.25 && V.toGive(p).some((x) => x.state === 'overdue' || x.state === 'missed')})) : ''}
       <div class="card"><h2>Illness reports</h2><div class="list">${ev.map((e) => `<a class="item" href="#/edit/event/${e.id}"><span class="ic">🤒</span><span class="grow"><b>${esc(C.syndrome(e.syndrome).label)}</b><small>Onset ${fmt(e.onset)}${e.lab ? ' · ' + esc(e.lab) : ''}${e.referredTo ? ' · referred to ' + esc(e.referredTo) : ''} · ${esc(e.outcome || 'outcome not recorded')}</small></span></a>`).join('') || '<p class="empty">None.</p>'}</div></div>
       ${(p.history || []).length ? `<details class="card"><summary><b>History (${p.history.length})</b></summary><div class="list">${p.history.map((x) => `<div class="item"><span class="grow"><b>${fmt(x.date)}: ${esc(x.type)}</b><small>${esc(x.reason || '')}${x.toHouse ? ' → house ' + esc((S.get('houses', x.toHouse) || {}).houseNo || '?') : ''}</small></span></div>`).join('')}</div></details>` : ''}`;
+    bindPersonLinks(p);
+    if ($('#give')) $('#give').addEventListener('click', () => giveDialog({type: 'person', id}, p.gridId));
     const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
     $$('[data-visit]').forEach((b) => b.addEventListener('click', async () => { await logVisit(p.gridId, b.dataset.visit, 'person', id); toast('Visit saved.'); route(); }));
     $$('[data-vax]').forEach((b) => b.addEventListener('click', async () => { await S.save('people', {id, vaccines: Object.assign({}, p.vaccines, {[b.dataset.vax]: C.today()})}); await logVisit(p.gridId, 'imm', 'person', id, {vaccine: b.dataset.vax}); toast('Vaccine recorded.'); route(); }));
@@ -823,6 +1012,7 @@
       if (!r2) return;
       let famId = r2.fam;
       if (famId === 'new') famId = (await S.save('families', {gridId: r.h.gridId, houseId: r.h.id, head: p.name, phone: p.phone || '', consent: (fam || {}).consent || ''})).id;
+      if (p.unlocated) { const s2 = LK.settle(p, {house: r.h, family: S.get('families', famId), grid: S.get('grids', r.h.gridId), members: S.list('people', {houseId: r.h.id}), relation: r2.relation}); await S.save('people', s2); toast('Added to the family. HDSS ID: ' + (s2.hdssId || 'set the grid village code to make one')); return go('#/house/' + r.h.id); }
       await S.save('people', F.movePerson(p, {houseId: r.h.id, familyId: famId, gridId: r.h.gridId, relation: r2.relation}, r.reason));
       toast('Moved. HDSS ID kept: ' + (p.hdssId || '')); go('#/house/' + r.h.id);
     });
@@ -861,8 +1051,12 @@
       <dl class="kv">${T.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc([].concat((p.fields || {})[f.key] || '-').join(', '))}</dd>`).join('')}<dt>Problems</dt><dd>${esc((p.checks || []).map((c) => (c === 'none' ? 'None' : c)).join(', ') || '-')}</dd></dl>
       <p class="sub"><b>Why this matters:</b> ${esc(T.why)}</p></div>
       ${p.type === 'breeding' ? vectorInfo(p) : ''}
+      ${LK.linkable(p.type) ? facilityLinkCard(p) + rosterCard(p) : ''}
+      ${shopCard(p)}
       ${formsCard('place', p, {})}
-      <div class="card"><div class="row sb"><h2>Inspections and actions</h2><button class="btn small ghost" id="act">+ Record an action</button></div><div class="list">${vis.map((v) => `<div class="item"><span class="grow"><b>${fmt(v.date)}</b>${v.fields && v.fields.larvae ? ` <span class="pill ${v.fields.larvae === 'No larvae' ? 'ok' : 'red'}">${esc(v.fields.larvae)}${v.fields.positive ? ' · ' + esc(v.fields.positive) + '/' + esc(v.fields.wet || '?') : ''}</span>` : ''}<small>${esc([].concat((v.fields || {}).action || [], v.intervention ? [v.intervention] : []).join(', '))}</small><small>${esc(v.by || '')} ${esc(v.note || '')}</small></span></div>`).join('') || '<p class="empty">None yet.</p>'}</div></div>`;
+      <div class="card"><div class="row sb"><h2>Inspections and actions</h2><button class="btn small ghost" id="act">+ Record an action</button><button class="btn small ghost" id="use">🧪 Supplies used here</button></div><div class="list">${vis.map((v) => `<div class="item"><span class="grow"><b>${fmt(v.date)}</b>${v.fields && v.fields.larvae ? ` <span class="pill ${v.fields.larvae === 'No larvae' ? 'ok' : 'red'}">${esc(v.fields.larvae)}${v.fields.positive ? ' · ' + esc(v.fields.positive) + '/' + esc(v.fields.wet || '?') : ''}</span>` : ''}<small>${esc([].concat((v.fields || {}).action || [], v.intervention ? [v.intervention] : []).join(', '))}</small><small>${esc(v.by || '')} ${esc(v.note || '')}</small></span></div>`).join('') || '<p class="empty">None yet.</p>'}</div></div>`;
+    if (LK.linkable(p.type)) bindRoster(p);
+    if ($('#use')) $('#use').addEventListener('click', () => giveDialog({type: 'place', id}, p.gridId, ['temephos', 'bti', 'bleach', 'chlorine_tab']));
     const ab = $('#act');
     if (ab) ab.addEventListener('click', async () => {
       const r = await ask('Action at ' + (p.name || T.label), '<p class="sub">For work done without a full inspection (e.g. the panchayat cleaned the drain, fish released).</p>', [{key: 'what', label: 'What was done', type: 'select', options: (T.fields.find((f) => f.key === 'action') || {options: ['Cleaned', 'Repaired', 'Reported', 'Other']}).options}, {key: 'note', label: 'Details (who, quantity)', type: 'text'}, {key: 'date', label: 'Date', type: 'date', value: C.today()}]);
@@ -874,7 +1068,1511 @@
     if (c) c.addEventListener('click', async () => { await S.save('places', {id, status: 'closed', closedOn: C.today()}); await logVisit(p.gridId, 'place', 'place', id, {note: 'Closed'}); toast('Closed.'); route(); });
   }
 
+
+  /* =====================================================================
+     Identification (QR cards, scanning), field responses, medicines and supplies,
+     health records and registers, manager plan.
+     ===================================================================== */
+  function qrSvg(text) { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(3, 2); }
+  function idLine(p) {
+    const ids = ID.ID_TYPES.filter((t) => p[t.key]).map((t) => { const w = ID.check(t.key, p[t.key]); return `<span class="pill ${w ? 'warn' : ''}" title="${esc(w)}">${esc(t.label.split(' (')[0])}: ${esc(p[t.key])}</span>`; });
+    return ids.length ? `<p>${ids.join(' ')}</p>` : '';
+  }
+  function cardsScreen() {
+    let people = [];
+    if (q('person')) people = [S.get('people', q('person'))].filter(Boolean);
+    else if (q('house')) people = S.list('people', {houseId: q('house')});
+    else if (q('place')) people = LK.roster(q('place'), liveLinks(), (id) => S.get('people', id)).map((x) => x.person);
+    else if (q('grid')) people = S.list('people', {gridId: q('grid')});
+    if (q('new') === '1') people = people.filter((p) => !p.cardIssued);
+    crumbs([['QR health cards', '']]);
+    const cards = ID.cards(people, S.list('families'), S.list('houses'), S.list('grids'));
+    view.innerHTML = `<div class="card noprint"><h1>🪪 QR health cards (${cards.length})</h1>
+      <p class="sub">Print on A4 (plain paper, sticker sheet or card stock) on any printer; cut and laminate, or stick on the MCP card / school ID. The QR holds only a record code, no name or health data, so a lost card reveals nothing.</p>
+      <div class="row"><button class="btn" id="pr">🖨 Print</button><button class="btn ghost" id="given">Mark these as given</button>${q('grid') ? `<a class="btn ghost" href="#/cards?grid=${esc(q('grid'))}&new=1">Only people without a card</a>` : ''}</div></div>
+      <div class="qrsheet">${cards.map((c) => `<div class="qrcard ${c.kind}">${qrSvg(c.qr)}<div><b>${esc(c.title)}</b><small>${esc(c.sub)}</small>${c.lines.length ? `<small>${esc(c.lines.join(', '))}</small>` : ''}<small class="cg">CareGrid health card · show at every visit</small></div></div>`).join('') || '<p class="empty">No people.</p>'}</div>`;
+    $('#pr').addEventListener('click', () => window.print());
+    $('#given').addEventListener('click', async () => { for (const p of people) if (!p.cardIssued) await S.save('people', {id: p.id, cardIssued: C.today()}); toast('Marked ' + people.length + ' cards as given.'); });
+  }
+  let camStream = null;
+  const stopCamera = () => { if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } };
+  function scanScreen() {
+    const at = q('at');
+    crumbs([['Scan a card', '']]);
+    view.innerHTML = `<div class="card"><h1>📷 Scan a QR health card</h1><p class="sub">Point the camera at the card. Or type an HDSS ID, MCP / RCH ID, ABHA, PEN, e-Shram or ESI number.</p>
+      <video id="cam" playsinline muted style="width:100%;max-width:420px;border-radius:12px;background:#000"></video><canvas id="cv" hidden></canvas>
+      <div class="row"><input id="code" class="grow" placeholder="Type an ID number"><button class="btn" id="find">Find</button></div><div id="res" class="list"></div></div>`;
+    const open = (text) => {
+      const sc = ID.parseScan(text);
+      if (sc.kind === 'place') return go('#/place/' + sc.id);
+      const hits = ID.lookup(text, S.list('people'), S.list('families'));
+      if (hits.length === 1) { stopCamera(); return go('#/person/' + hits[0].person.id + (at ? '?at=' + at : '')); }
+      $('#res').innerHTML = hits.length ? hits.map((h) => `<a class="item" href="#/person/${h.person.id}${at ? '?at=' + at : ''}"><span class="grow"><b>${esc(h.person.name)} · ${esc(sexAge(h.person))}</b><small>found by ${esc(h.by)}</small></span></a>`).join('') : `<p class="sub">Not found on this phone. Sync first, or add the person${at ? ` from the <a href="#/place/${at}">place page</a>` : ''}.</p>`;
+    };
+    $('#find').addEventListener('click', () => open($('#code').value));
+    const video = $('#cam'), cv = $('#cv');
+    if (!navigator.mediaDevices || !window.jsQR) { video.hidden = true; return; }
+    navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}}).then((s) => {
+      camStream = s; video.srcObject = s; video.play();
+      const ctx = cv.getContext('2d', {willReadFrequently: true});
+      const tick = () => {
+        if (!camStream || !document.body.contains(video)) return stopCamera();
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          cv.width = video.videoWidth; cv.height = video.videoHeight; ctx.drawImage(video, 0, 0);
+          const r = window.jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+          if (r && r.data) { open(r.data); if (!camStream) return; }
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }).catch(() => { video.hidden = true; toast('Camera not available: type the ID instead.'); });
+  }
+
+  /* ---------- field responses (location-based) ---------- */
+  const STATUS_PILL = {open: 'red', stalled: 'red', actioned: 'warn', verified: 'ok'};
+  function incidentsHtml(list, compact) {
+    if (!list.length) return '';
+    return list.map((i) => `<div class="alert ${i.status === 'verified' ? '' : 'high'}"><div class="row sb"><b>${esc(i.title)}</b><span class="pill ${STATUS_PILL[i.status]}">${esc(i.status)} · since ${fmt(i.since)}</span></div>
+      <div class="sub">${esc(i.why)} Ring: ${i.radius ? i.radius + ' m · ' : ''}${i.houses.length} houses, ${i.people.length} people${i.newCases ? ` · <b>${i.newCases} new case(s) in the ring</b>` : ''}</div>
+      ${compact ? '' : `<ul class="steps">${i.steps.map((s) => `<li class="${s.done ? 'done' : ''}">${s.done ? '✓' : '○'} ${esc(s.text)}${s.progress != null && !s.done ? ` <span class="pill">${s.progress}%</span>` : ''}${s.note ? ` <small>(${esc(s.note)})</small>` : ''}</li>`).join('')}</ul>
+      <p class="sub">Supplies: ${i.needs.map((n) => esc(SK.item(n.item).name.split(' (')[0]) + ' ' + n.qty).join(' · ')}</p>
+      <div class="row"><a class="btn small ghost" href="#/${i.source.type === 'place' ? 'place/' + i.source.id : 'person/' + ((S.get('events', i.source.id) || {}).personId || '')}">Open source</a><a class="btn small ghost" href="#/grid/${(S.get('houses', i.houses[0]) || {}).gridId || ''}/map">Map</a></div>`}</div>`).join('');
+  }
+  function incidentCard(type, id, gridId) {
+    if (!gridId) return '';
+    const list = RS.forTarget(RS.incidents(bundle(gridId)), type, id);
+    return list.length ? `<div class="card"><h2>🚨 In a field response area</h2>${incidentsHtml(list, true)}<p class="sub">Ask about fever / diarrhoea and check containers at this visit.</p></div>` : '';
+  }
+
+  /* ---------- medicines and supplies: giving and using ---------- */
+  const stores = () => S.list('stores').sort((a, b) => SK.LEVELS.findIndex((l) => l.id === a.level) - SK.LEVELS.findIndex((l) => l.id === b.level) || a.name.localeCompare(b.name));
+  const moves = () => S.list('stockmoves');
+  async function chooseStore(title) {
+    const list = stores();
+    if (!list.length) { toast('Add a store or kit first (Medicines & supplies).'); return null; }
+    if (settings.storeId && S.get('stores', settings.storeId)) return S.get('stores', settings.storeId);
+    const r = await ask(title, '<p class="sub">Tip: set "My kit" in Medicines & supplies so this is not asked every time.</p>', [{key: 's', label: 'From which store / kit', type: 'select', options: list.map((s) => [s.id, s.name + ' · ' + SK.level(s.level).label])}]);
+    return r ? S.get('stores', r.s) : null;
+  }
+  /** Give to a person (dispense) or use at a place (use). only: item ids to offer first. */
+  async function giveDialog(target, gridId, only) {
+    const st = await chooseStore(target.type === 'person' ? 'Give medicine / supplies' : 'Supplies used here');
+    if (!st) return;
+    const avail = SK.storeStatus(st, moves()).filter((r) => r.soh > 0).sort((a, b) => { const rank = (x) => (only && only.includes(x.itemId) ? 0 : target.type === 'person' ? (x.item.cat === 'Medicine' ? 1 : 2) : 1); return rank(a) - rank(b) || a.item.name.localeCompare(b.item.name); });
+    if (!avail.length) return toast('Nothing in stock at ' + st.name + '.');
+    const r = await ask((target.type === 'person' ? 'Give from ' : 'Use from ') + st.name, '', [
+      {key: 'item', label: 'Item (in stock)', type: 'select', options: avail.map((x) => [x.itemId, x.item.name + ' · ' + x.soh + ' ' + x.item.unit + ' left'])},
+      {key: 'qty', label: 'Quantity', type: 'number', value: '1'}, {key: 'reason', label: 'For (illness / programme / note)'}]);
+    if (!r || !(+r.qty > 0)) return;
+    const c = SK.consume(moves(), st, r.item, +r.qty, target, C.today(), Object.assign({gridId, reason: r.reason}, settingOf()));
+    for (const m of c.moves) await S.save('stockmoves', m);
+    toast(c.short ? `Recorded ${+r.qty - c.short}; ${c.short} short (not enough usable stock).` : 'Recorded. Stock updated.');
+    route();
+  }
+  function medsCard(p) {
+    const h = SK.personHistory(moves(), p.id).slice(0, 8);
+    return `<div class="card"><div class="row sb"><h2>💊 Medicines and supplies given</h2><button class="btn small ghost" id="give">+ Give</button></div>
+      ${h.length ? `<table class="vtable">${h.map((m) => `<tr><td>${fmt(m.date)}</td><td>${esc(SK.item(m.itemId).name)} × ${m.qty}</td><td><small>${esc(m.reason || '')}${m.setting && m.setting !== 'Home visit' ? ' · at ' + esc(m.setting) : ''} · batch ${esc(m.batch || '-')}</small></td></tr>`).join('')}</table>` : '<p class="sub">Nothing recorded yet. Recording what is given links stock to people: IFA in pregnancy, deworming, ORS + zinc.</p>'}</div>`;
+  }
+
+  /* ---------- health records ---------- */
+  const recData = () => ({responses: S.list('responses'), visits: S.list('visits'), events: S.list('events'), moves: moves()});
+  function recordScreen(id) {
+    const p = S.get('people', id);
+    if (!p) return notFound();
+    const r = RC.personRecord(p, recData());
+    const h = S.get('houses', p.houseId), g = S.get('grids', p.gridId);
+    crumbs([[g ? g.code : '', g ? '#/grid/' + g.id + '/houses' : ''], [p.name, '#/person/' + id], ['Health record', '']]);
+    const sec = (title, rows, cols) => `<h2>${title}</h2>${rows.length ? `<table class="vtable">${rows.map((x) => `<tr>${cols.map((c) => `<td>${esc(c(x))}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="sub">None recorded.</p>'}`;
+    view.innerHTML = `<div class="card"><div class="row sb"><div><h1>📄 Health record: ${esc(p.name)}</h1><p class="sub">${esc(sexAge(p))}${p.dob ? ' · born ' + fmt(p.dob) : ''} · ${esc(p.hdssId || '')} · ${h ? 'House ' + esc(h.houseNo) + ', ' + esc(g.code) : 'house not known'} · printed ${fmt(C.today())}</p></div><button class="btn small" id="pr">🖨 Print</button></div>
+      ${idLine(p)}${r.conditions.length ? `<p><b>Conditions:</b> ${esc(r.conditions.join(', '))}</p>` : ''}
+      ${r.growth ? `<p><b>Last growth:</b> ${fmt(r.growth.date)} · ${r.growth.weightKg || '-'} kg · ${r.growth.heightCm || '-'} cm ${r.nutrition ? '· ' + esc(r.nutrition) : ''}</p>` : ''}
+      ${p.dob ? `<p><b>Vaccines:</b> ${r.vaccinesGiven} given${r.vaccinesDue.length ? ' · due: ' + esc(r.vaccinesDue.join(', ')) : ''}${r.vaccinesMissed.length ? ' · missed: ' + esc(r.vaccinesMissed.join(', ')) : ''}</p>` : ''}
+      ${sec('Screenings', r.screenings, [(x) => fmt(x.date), (x) => x.label, (x) => x.result + (x.value ? ' (' + x.value + ')' : ''), (x) => x.at])}
+      ${sec('Assessments and work exams', r.forms, [(x) => fmt(x.date), (x) => x.title, (x) => x.label || '', (x) => x.at])}
+      ${sec('Medicines and supplies given', r.medicines, [(x) => fmt(x.date), (x) => x.item + ' × ' + x.qty, (x) => 'batch ' + (x.batch || '-'), (x) => x.at])}
+      ${sec('Illness reports', r.illness, [(x) => fmt(x.date), (x) => x.what, (x) => [x.lab, x.referredTo && 'referred to ' + x.referredTo, x.outcome].filter(Boolean).join(' · ')])}
+      <p class="sub">Confidential health record. Share only with the person, their guardian or the treating health team.</p></div>`;
+    $('#pr').addEventListener('click', () => window.print());
+  }
+  function registerScreen(placeId) {
+    const pl = S.get('places', placeId);
+    if (!pl || !RC.REGISTERS[pl.type]) return notFound();
+    const employer = q('view') === 'employer';
+    const members = LK.roster(pl.id, liveLinks(), (id) => S.get('people', id));
+    const reg = RC.register(pl.type, members, recData(), C.today(), {employerView: employer});
+    const g = S.get('grids', pl.gridId);
+    crumbs([[g.code, '#/grid/' + g.id + '/places'], [pl.name || '', '#/place/' + pl.id], ['Register', '']]);
+    view.innerHTML = `<div class="card"><div class="row sb"><div><h1>📄 ${esc(reg.title)}</h1><p class="sub">${esc(pl.name || '')} · ${members.length} people · ${fmt(C.today())}</p></div>
+      <div class="row noprint"><button class="btn small" id="pr">🖨 Print</button><button class="btn small ghost" id="csv">CSV</button>${pl.type === 'workplace' ? `<a class="btn small ghost" href="#/register/${pl.id}${employer ? '' : '?view=employer'}">${employer ? 'Health team view' : 'Employer copy (fitness only)'}</a>` : ''}</div></div>
+      ${reg.summary.length ? `<p>${reg.summary.map((s) => `<span class="pill warn">${esc(s.label)}: ${s.flagged} need attention</span>`).join(' ')}</p>` : ''}
+      <div style="overflow-x:auto"><table class="vtable reg"><tr><th>Name</th>${reg.cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
+      ${reg.rows.map((r) => `<tr><td><a href="#/person/${r.person.id}?at=${pl.id}">${esc(r.person.name)}</a></td>${r.cells.map((c) => `<td class="${c.flag ? 'f-' + c.flag : ''}">${esc(c.text)}</td>`).join('')}</tr>`).join('')}</table></div>
+      ${employer ? '<p class="sub">Employer copy: fitness, restrictions and next exam only. Diagnoses and test results stay with the health team (medical confidentiality).</p>' : '<p class="sub">Yellow = due or missing, red = abnormal / overdue. Built from what was recorded at home, at this place or anywhere else.</p>'}</div>`;
+    $('#pr').addEventListener('click', () => window.print());
+    $('#csv').addEventListener('click', () => PF.saveFile((pl.name || 'register').replace(/\W+/g, '_') + (employer ? '-employer' : '') + '.csv', RC.toCsv(reg), 'text/csv'));
+  }
+
+  /* ---------- medicines and supplies: stores ---------- */
+  function needsByStore() {
+    const out = {};
+    for (const s of stores().filter((x) => x.gridId)) out[s.id] = RS.needs(RS.incidents(bundle(s.gridId)));
+    return out;
+  }
+  async function storeDialog(st) {
+    const all = stores(), fac = S.list('facilities'), grids = S.list('grids'), staff = S.list('staff');
+    const r = await ask(st ? 'Edit store' : 'New store / kit', '<p class="sub">Stores form a chain: district → CHC / block → PHC → sub-centre / AAM → ASHA / volunteer kit. A camp kit is a store too.</p>', [
+      {key: 'name', label: 'Name', value: st ? st.name : ''},
+      {key: 'level', label: 'Level', type: 'select', options: SK.LEVELS.map((l) => [l.id, l.label + (l.max ? ` (min ${l.min}, max ${l.max} months)` : '')]), value: st ? st.level : 'sc'},
+      {key: 'parentId', label: 'Gets supplies from', type: 'select', options: [['', '(none: top level / supplier)']].concat(all.filter((x) => !st || x.id !== st.id).map((x) => [x.id, x.name])), value: st ? st.parentId || '' : ''},
+      {key: 'facilityId', label: 'At facility', type: 'select', options: [['', '-']].concat(fac.map((f) => [f.id, f.name])), value: st ? st.facilityId || '' : ''},
+      {key: 'gridId', label: 'Serves grid (field kits; links field-response needs)', type: 'select', options: [['', '-']].concat(grids.map((g) => [g.id, g.code])), value: st ? st.gridId || '' : ''},
+      {key: 'staffId', label: 'Kept by', type: 'select', options: [['', '-']].concat(staff.map((x) => [x.id, x.name])), value: st ? st.staffId || '' : settings.staffId}]);
+    if (!r || !r.name.trim()) return null;
+    return S.save('stores', Object.assign({id: st ? st.id : undefined}, r, {name: r.name.trim()}));
+  }
+  function stockScreen() {
+    crumbs([['Medicines & supplies', '']]);
+    const all = stores(), mv = moves(), nb = needsByStore();
+    const al = SK.suggest(all, mv, C.today(), nb);
+    const red = SK.redistribute(all, mv);
+    const tree = (pid, depth) => all.filter((s) => (s.parentId || '') === pid).map((s) => { const rows = SK.storeStatus(s, mv, C.today(), nb[s.id]); const c = (k) => rows.filter((r) => r.state === k).length; return `<a class="item" href="#/store/${s.id}" style="padding-left:${12 + depth * 18}px"><span class="ic">${s.level === 'kit' ? '🎒' : s.level === 'camp' ? '🏕' : '🏬'}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc(SK.level(s.level).label)} · ${rows.length} items${s.id === settings.storeId ? ' · <b>my kit</b>' : ''}</small></span><span class="end">${c('stockout') ? `<span class="pill red">${c('stockout')} out</span>` : ''}${c('low') ? ` <span class="pill warn">${c('low')} low</span>` : ''}${rows.some((r) => r.expired) ? ' <span class="pill red">expired</span>' : ''}</span></a>` + tree(s.id, depth + 1); }).join('');
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>📦 Medicines & supplies</h1><div class="row"><button class="btn" id="add">+ Store / kit</button><a class="btn ghost" href="#/plan">🗓 Manager plan</a></div></div>
+      <p class="sub">Every receipt, issue, dispensing and use is a ledger line; stock is worked out from the ledger, earliest expiry is issued first, and indents follow min-max months of stock plus what open field responses need.</p>
+      <div class="list">${tree('', 0) || '<p class="empty">No stores yet. Start with your PHC store and the ASHA / volunteer kits under it.</p>'}</div>
+      ${all.length ? `<div class="field"><label for="mykit">My kit on this phone (used when giving medicines)</label><select id="mykit"><option value="">Ask each time</option>${all.map((s) => `<option value="${s.id}" ${s.id === settings.storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}</div>
+      ${al.length ? `<div class="card"><h2>Alerts (${al.length})</h2>${al.map((s) => `<div class="alert ${s.level}"><b>${esc(s.title)}</b><div class="sub">${esc(s.why)}</div><ul>${s.actions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}
+      ${red.length ? `<div class="card"><h2>♻ Redistribution before ordering (${red.length})</h2><div class="list">${red.map((x, i) => `<div class="item"><span class="grow"><b>${esc(SK.item(x.itemId).name)} × ${x.qty}</b><small>${esc(x.from.name)} → ${esc(x.to.name)} · ${esc(x.why)}</small></span><span class="end"><button class="btn small" data-red="${i}">Send</button></span></div>`).join('')}</div></div>` : ''}
+      <details class="card"><summary><b>Catalogue (${SK.ITEMS.length} items)</b></summary><table class="vtable">${SK.ITEMS.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.cat)}</td><td><small>${esc(x.use || '')}</small></td></tr>`).join('')}</table></details>`;
+    $('#add').addEventListener('click', async () => { const s = await storeDialog(null); if (s) go('#/store/' + s.id); });
+    if ($('#mykit')) $('#mykit').addEventListener('change', (e) => { settings.storeId = e.target.value; saveSettings(); toast('Saved for this phone.'); route(); });
+    $$('[data-red]').forEach((b) => b.addEventListener('click', async () => { const x = red[+b.dataset.red]; const t = SK.transfer(mv, x.from, x.to, x.itemId, x.qty); for (const m of t.moves) await S.save('stockmoves', Object.assign(m, {note: 'Redistribution: ' + x.why})); toast('Sent; the receiving store confirms on arrival.'); route(); }));
+  }
+  function storeScreen(id) {
+    const st = S.get('stores', id);
+    if (!st) return notFound();
+    const mv = moves(), on = C.today(), need = needsByStore()[id] || {};
+    const rows = SK.storeStatus(st, mv, on, need);
+    const parent = st.parentId && S.get('stores', st.parentId);
+    const pend = mv.filter((m) => m.storeId === id && m.type === 'transfer_in' && m.pending);
+    const ind = SK.indent(st, mv, on, need);
+    const roll = SK.rollup(stores(), mv, id, on);
+    const kids = SK.descendants(stores(), id);
+    crumbs([['Medicines & supplies', '#/stock'], [st.name, '']]);
+    const stateTxt = {stockout: 'out', low: 'low', excess: 'excess', ok: 'ok'};
+    view.innerHTML = `<div class="card"><div class="row sb"><div><h1>${esc(st.name)}</h1><p class="sub">${esc(SK.level(st.level).label)}${parent ? ' · supplied by ' + esc(parent.name) : ''}${st.staffId ? ' · kept by ' + esc((S.get('staff', st.staffId) || {}).name || '') : ''}</p></div><button class="btn small ghost" id="edit">Edit</button></div>
+      <div class="row"><button class="btn" id="rcv">⬇ Receive</button><button class="btn ghost" id="iss">⬆ Issue to a store / kit</button><button class="btn ghost" id="adj">± Expired / damaged / count correction</button></div></div>
+      ${pend.length ? `<div class="card"><h2>Arriving (${pend.length})</h2><div class="list">${pend.map((m) => `<div class="item"><span class="grow"><b>${esc(SK.item(m.itemId).name)} × ${m.qty}</b><small>from ${esc((S.get('stores', m.fromStoreId) || {}).name || '?')} · sent ${fmt(m.date)} · batch ${esc(m.batch || '-')} · exp ${esc(m.expiry || '-')}</small></span><span class="end"><button class="btn small" data-got="${m.id}">Received</button></span></div>`).join('')}</div></div>` : ''}
+      <div class="card"><h2>Stock</h2><div style="overflow-x:auto"><table class="vtable reg"><tr><th>Item</th><th>In stock</th><th>Use / month</th><th>Months</th><th>Min-max</th><th>Field need</th><th>Next expiry</th><th></th></tr>
+      ${rows.map((r) => `<tr><td>${esc(r.item.name)}</td><td>${r.soh} ${esc(r.item.unit)}${r.inTransit ? ` <small>(+${r.inTransit} coming)</small>` : ''}${r.expired ? ` <span class="pill red">${r.expired} expired</span>` : ''}</td><td>${r.amc}</td><td>${r.mos ?? '-'}</td><td>${r.min}-${r.max}</td><td>${r.need || ''}</td><td class="${r.expiringSoon ? 'f-warn' : ''}">${esc(r.nextExpiry || '-')}</td><td><span class="pill ${r.state === 'stockout' ? 'red' : r.state === 'low' ? 'warn' : r.state === 'ok' ? 'ok' : ''}">${stateTxt[r.state]}</span></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Nothing yet: receive stock first.</td></tr>'}</table></div></div>
+      <div class="card"><div class="row sb"><h2>Indent${parent ? ' to ' + esc(parent.name) : ''} (${ind.length})</h2>${ind.length && parent ? '<button class="btn small" id="pull">Issue these from the parent store now</button>' : ''}</div>
+      <p class="sub">Quantity = maximum (months × use per month) + open field-response needs − stock − arriving.</p>
+      ${ind.length ? `<table class="vtable">${ind.map((x) => `<tr><td>${esc(x.name)}</td><td><b>${x.qty}</b> ${esc(x.unit)}</td><td><small>stock ${x.soh} · use ${x.amc}/month${x.need ? ' · field need ' + x.need : ''}</small></td></tr>`).join('')}</table><button class="btn small ghost" id="indcsv">Indent as CSV</button>` : '<p class="sub">Nothing to order.</p>'}</div>
+      ${kids.length ? `<details class="card"><summary><b>Stock here and below (${kids.length} stores / kits)</b></summary><table class="vtable">${Object.entries(roll).map(([k, v]) => `<tr><td>${esc(SK.item(k).name)}</td><td>here ${v.own}</td><td>below ${v.below}</td><td><b>${v.total}</b></td></tr>`).join('')}</table></details>` : ''}
+      <details class="card"><summary><b>Ledger (last 40)</b></summary><table class="vtable">${mv.filter((m) => m.storeId === id).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 40).map((m) => `<tr><td>${fmt(m.date)}</td><td>${esc(m.type.replace('_', ' '))}${m.pending ? ' (arriving)' : ''}</td><td>${esc(SK.item(m.itemId).name)}</td><td>${(SK.MOVE_TYPES[m.type] || 0) > 0 ? '+' : '−'}${m.qty}</td><td><small>${esc(m.batch || '')} ${esc(m.reason || m.note || m.supplier || '')}${m.personId ? ' · ' + esc((S.get('people', m.personId) || {}).name || '') : ''}${m.placeId ? ' · ' + esc((S.get('places', m.placeId) || {}).name || '') : ''}</small></td></tr>`).join('')}</table></details>`;
+    $('#edit').addEventListener('click', async () => { if (await storeDialog(st)) route(); });
+    $('#rcv').addEventListener('click', async () => {
+      const r = await ask('Receive into ' + st.name, '<p class="sub">From a supplier or another store outside the app. Stock sent from a store in the app arrives under "Arriving".</p>', [
+        {key: 'item', label: 'Item', type: 'select', options: SK.ITEMS.map((x) => [x.id, x.name])}, {key: 'qty', label: 'Quantity', type: 'number'},
+        {key: 'batch', label: 'Batch number'}, {key: 'expiry', label: 'Expiry date', type: 'date'}, {key: 'supplier', label: 'From (supplier / challan no.)'}]);
+      if (!r || !(+r.qty > 0)) return;
+      await S.save('stockmoves', {storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch, expiry: r.expiry, supplier: r.supplier, type: 'receipt', date: C.today()});
+      toast('Received.'); route();
+    });
+    $('#iss').addEventListener('click', async () => {
+      const to = stores().filter((x) => x.id !== id);
+      const avail = rows.filter((r) => r.soh > 0);
+      if (!to.length || !avail.length) return toast(!to.length ? 'Add the receiving store / kit first.' : 'Nothing in stock.');
+      const r = await ask('Issue from ' + st.name, '', [{key: 'to', label: 'To', type: 'select', options: to.sort((a, b) => (a.parentId === id ? -1 : 0) - (b.parentId === id ? -1 : 0)).map((x) => [x.id, x.name])},
+        {key: 'item', label: 'Item', type: 'select', options: avail.map((x) => [x.itemId, x.item.name + ' · ' + x.soh + ' in stock'])}, {key: 'qty', label: 'Quantity', type: 'number'}]);
+      if (!r || !(+r.qty > 0)) return;
+      const t = SK.transfer(mv, st, S.get('stores', r.to), r.item, +r.qty);
+      for (const m of t.moves) await S.save('stockmoves', m);
+      toast(t.short ? `Sent ${+r.qty - t.short}; ${t.short} short.` : 'Sent (earliest expiry first). The receiver confirms on arrival.'); route();
+    });
+    $('#adj').addEventListener('click', async () => {
+      const r = await ask('Correct stock at ' + st.name, '', [{key: 'item', label: 'Item', type: 'select', options: rows.map((x) => [x.itemId, x.item.name])},
+        {key: 'type', label: 'Reason', type: 'select', options: [['expired', 'Expired (remove)'], ['damaged', 'Damaged / lost (remove)'], ['adjust_minus', 'Count lower than the app (remove)'], ['adjust_plus', 'Count higher than the app (add)']]},
+        {key: 'qty', label: 'Quantity', type: 'number'}, {key: 'batch', label: 'Batch (if known)'}, {key: 'note', label: 'Note'}]);
+      if (!r || !(+r.qty > 0)) return;
+      const b = SK.batches(mv, id).find((x) => x.itemId === r.item && (!r.batch || x.batch === r.batch)) || {};
+      await S.save('stockmoves', {storeId: id, itemId: r.item, qty: +r.qty, batch: r.batch || b.batch || '', expiry: b.expiry || '', type: r.type, note: r.note, date: C.today()});
+      toast('Recorded.'); route();
+    });
+    $$('[data-got]').forEach((b) => b.addEventListener('click', async () => { await S.save('stockmoves', {id: b.dataset.got, pending: false, receivedOn: C.today()}); toast('Received.'); route(); }));
+    if ($('#pull')) $('#pull').addEventListener('click', async () => { let short = 0; for (const x of ind) { const t = SK.transfer(moves(), parent, st, x.itemId, x.qty); short += t.short; for (const m of t.moves) await S.save('stockmoves', m); } toast(short ? 'Sent what the parent store had; some items short there.' : 'Sent from ' + parent.name + '.'); route(); });
+    if ($('#indcsv')) $('#indcsv').addEventListener('click', () => PF.saveFile(st.name.replace(/\W+/g, '_') + '-indent-' + C.today() + '.csv', EX.csv(ind.map((x) => ({item: x.name, unit: x.unit, quantity: x.qty, stock: x.soh, monthlyUse: x.amc, fieldNeed: x.need}))), 'text/csv'));
+  }
+
+  /* ---------- manager plan: schedules, team-days, kits, supplies ---------- */
+  function planScreen() {
+    const grids = S.list('grids');
+    if (!grids.length) return notFound();
+    const gid = q('grid') || (grids.find((g) => g.staffId === settings.staffId) || grids[0]).id;
+    const days = +(q('days') || 30);
+    const b = bundle(gid);
+    const P = LGX.plan(b, C.today(), days);
+    const sid = q('store') || (stores().find((s) => s.gridId === gid) || stores()[0] || {}).id;
+    const st = sid && S.get('stores', sid);
+    const sf = st ? LGX.shortfall(P.supplies, st, moves()) : [];
+    crumbs([[b.grid.code, '#/grid/' + gid + '/plan'], ['Manager plan', '']]);
+    const T = LGX.TEAMS;
+    view.innerHTML = `<div class="card"><h1>🗓 Manager plan: ${esc(b.grid.code)}, next ${days} days</h1>
+      <div class="row"><select id="pg">${grids.map((g) => `<option value="${g.id}" ${g.id === gid ? 'selected' : ''}>${esc(g.code)}</option>`).join('')}</select>
+      <select id="pd">${[7, 30, 90].map((d) => `<option ${d === days ? 'selected' : ''}>${d}</option>`).join('')}</select><span class="sub">days</span>
+      <select id="ps">${stores().map((s) => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.name)}</option>`).join('') || '<option value="">(no stores)</option>'}</select><button class="btn small ghost" id="pr">🖨 Print</button></div>
+      <div class="stats">${Object.entries(P.teamDays).map(([k, v]) => `<div class="stat"><b>${v}</b><span>${T[k].icon} ${esc(T[k].label)} team-days</span></div>`).join('')}</div>
+      <p class="sub">Team-days use planning rates (${LGX.RATES.housesPerDay} houses a day, ${LGX.RATES.campPerDay} people a camp day, ${LGX.RATES.envPointsPerDay} measurement points a day). Field responses: ${P.incidents.length} open.</p></div>
+      ${Object.keys(T).map((k) => { const acts = P.activities.filter((a) => a.team === k); return `<div class="card"><h2>${T[k].icon} ${esc(T[k].label)}</h2><p class="sub">${esc(T[k].who)}</p>
+        ${acts.length ? `<table class="vtable">${acts.map((a) => `<tr><td>${esc(a.what)}</td><td><b>${a.count}</b> ${esc(a.unit)}</td><td>${a.teamDays < 1e6 && a.teamDays ? a.teamDays + ' team-days' : ''}</td><td><small>${esc(a.note)}</small></td></tr>`).join('')}</table>` : '<p class="sub">Nothing due.</p>'}
+        <details><summary>Kit (${T[k].kit.length} items) and checks</summary><ul>${T[k].kit.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="sub"><b>Checks:</b> ${esc(T[k].checks.join('; '))}</p></details></div>`; }).join('')}
+      <div class="card"><h2>Supplies for this plan${st ? ' vs ' + esc(st.name) : ''}</h2>
+      ${sf.length ? `<table class="vtable"><tr><th>Item</th><th>Needed</th><th>In stock</th><th>Short</th></tr>${sf.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.need} ${esc(x.unit)}</td><td>${x.soh}</td><td class="${x.short ? 'f-red' : ''}">${x.short || ''}</td></tr>`).join('')}</table>
+        ${st && st.parentId && sf.some((x) => x.short) ? '<button class="btn small" id="req">Issue the shortfall from the parent store</button>' : ''}<button class="btn small ghost" id="sfcsv">Supply list as CSV</button>` : '<p class="sub">' + (st ? 'No supplies needed.' : 'Add a store to compare with stock.') + '</p>'}</div>`;
+    const nav = () => go(`#/plan?grid=${$('#pg').value}&days=${$('#pd').value}&store=${$('#ps').value}`);
+    ['#pg', '#pd', '#ps'].forEach((s) => $(s).addEventListener('change', nav));
+    $('#pr').addEventListener('click', () => window.print());
+    if ($('#sfcsv')) $('#sfcsv').addEventListener('click', () => PF.saveFile(b.grid.code + '-supplies-' + C.today() + '.csv', EX.csv(sf.map((x) => ({item: x.name, unit: x.unit, needed: x.need, inStock: x.soh, short: x.short}))), 'text/csv'));
+    if ($('#req')) $('#req').addEventListener('click', async () => { const parent = S.get('stores', st.parentId); let short = 0; for (const x of sf.filter((y) => y.short)) { const t = SK.transfer(moves(), parent, st, x.itemId, x.short); short += t.short; for (const m of t.moves) await S.save('stockmoves', Object.assign(m, {note: 'For the ' + days + '-day plan'})); } toast(short ? 'Sent what ' + parent.name + ' had; ' + short + ' units short there: raise its indent.' : 'Sent from ' + parent.name + '.'); route(); });
+  }
+
+
+  /* ---------- open-ended site types ---------- */
+  const regTypes = () => STY.register(S.list('placetypes'));
+  function sitetypesScreen() {
+    crumbs([['Site types', '']]);
+    const defs = S.list('placetypes');
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>🧩 Site types</h1><a class="btn" href="#/sitetype/new">+ New site type</a></div>
+      <p class="sub">Add any kind of site to the map, with your own fields and problem list, without changing the app: garbage bins, ration shops, toilets, animal sheds, tube wells, kitchen gardens... Each type gets an add button on the Places tab, an inspection form, map pins, alerts when a problem is ticked, and a dashboard. Place forms (📋 Forms) can target them later.</p>
+      <div class="list">${defs.map((d) => `<a class="item" href="#/sitetype/${d.id}"><span class="ic">${esc(d.icon || '📍')}</span><span class="grow"><b>${esc(d.label)}</b><small>${STY.parseFields(d.lines).length} fields${d.houseDistance ? ' · distance from houses (within ' + (d.nearMax || 100) + ' m)' : ''}${d.status === 'archived' ? ' · archived' : ''}</small></span></a>`).join('') || '<p class="empty">No custom site types yet.</p>'}</div></div>
+      <div class="card"><h2>Start from a template</h2><div class="list">${STY.PRESETS.map((p) => `<a class="item" href="#/sitetype/new?preset=${p.key}"><span class="ic">${p.icon}</span><span class="grow"><b>${esc(p.label)}</b><small>${esc(p.why)}</small></span></a>`).join('')}</div></div>`;
+  }
+  function sitetypeScreen(id) {
+    const isNew = id === 'new';
+    const d = isNew ? Object.assign({}, STY.PRESETS.find((p) => p.key === q('preset')) || {label: '', icon: '📍', colour: '#4A6B8A', lines: '', checks: '', houseDistance: false, nearMax: 100}) : S.get('placetypes', id);
+    if (!d) return notFound();
+    crumbs([['Site types', '#/sitetypes'], [isNew ? 'New' : d.label, '']]);
+    view.innerHTML = `<div class="card"><h1>${isNew ? 'New site type' : 'Edit ' + esc(d.label)}</h1>
+      <div class="row"><div class="field grow"><label for="sl">Name</label><input id="sl" value="${esc(d.label)}"></div><div class="field"><label for="si">Icon (emoji)</label><input id="si" value="${esc(d.icon || '📍')}" style="width:5em"></div><div class="field"><label for="sc">Colour</label><input id="sc" type="color" value="${esc(d.colour || '#4A6B8A')}"></div></div>
+      <div class="field"><label for="sw">Why it matters (shown to the field team)</label><input id="sw" value="${esc(d.why || '')}"></div>
+      <div class="field"><label for="sf">Fields: one per line → Question | type | options (* = a problem) | why</label><textarea id="sf" rows="9">${esc(d.lines || '')}</textarea><small>Types: yesno, select, multi, number, text, date. Example: Condition | select | Good, Overflowing*, Broken* | Overflow breeds flies</small></div>
+      <div class="field"><label for="sk">Problems to tick at inspection (one per line)</label><textarea id="sk" rows="4">${esc(d.checks || '')}</textarea></div>
+      <div class="row"><label><input type="checkbox" id="sd" ${d.houseDistance ? 'checked' : ''}> Work out each house's distance to the nearest one</label><div class="field"><label for="sn">Houses should be within (m)</label><input id="sn" type="number" value="${esc(d.nearMax || 100)}" style="width:7em"></div></div>
+      <div id="sp" class="zline"></div>
+      <div class="row"><button class="btn" id="save">Save</button>${isNew ? '' : `<button class="btn ghost" id="arch">${d.status === 'archived' ? 'Restore' : 'Archive'}</button>`}</div>
+      <p class="sub">Changing a question's text starts a new field (old answers stay in the history). Archiving hides the add button; mapped sites stay.</p></div>`;
+    const read = () => ({label: $('#sl').value.trim(), icon: $('#si').value.trim() || '📍', colour: $('#sc').value, why: $('#sw').value.trim(), lines: $('#sf').value, checks: $('#sk').value, houseDistance: $('#sd').checked, nearMax: +$('#sn').value || 100});
+    const preview = () => { try { const f = STY.parseFields($('#sf').value); $('#sp').innerHTML = '✓ ' + f.length + ' fields: ' + f.map((x) => esc(x.label) + ' <small>(' + x.type + (x.risky.length ? ', problem if ' + esc(x.risky.join(' / ')) : '') + ')</small>').join(' · '); return true; } catch (e) { $('#sp').innerHTML = '<span class="pill red">' + esc(e.message) + '</span>'; return false; } };
+    $('#sf').addEventListener('input', preview); preview();
+    $('#save').addEventListener('click', async () => {
+      const v = read();
+      if (!v.label) return toast('Give it a name.');
+      if (!preview()) return toast('Fix the fields first.');
+      const key = isNew ? STY.slug(v.label) : d.key;
+      if (isNew && S.list('placetypes').some((x) => x.key === key)) return toast('A site type with this name exists.');
+      await S.save('placetypes', Object.assign({id: isNew ? undefined : id, key, status: 'active'}, v));
+      regTypes(); toast('Saved. It now appears under Places → Add a place.'); go('#/sitetypes');
+    });
+    if ($('#arch')) $('#arch').addEventListener('click', async () => { await S.save('placetypes', {id, status: d.status === 'archived' ? 'active' : 'archived'}); regTypes(); go('#/sitetypes'); });
+  }
+  function siteDashboards(b) {
+    const keys = Object.entries(Q.PLACE_TYPES).filter(([k, t]) => t.custom && b.places.some((p) => p.type === k)).map(([k]) => k);
+    return keys.map((k) => { const d = STY.dashboard(k, b); return `<div class="card"><h2>${esc(d.icon)} ${esc(d.label)}: dashboard</h2><div class="stats">${['open', 'needAction', 'inspectedRecent'].map((x, i) => `<div class="stat ${x === 'needAction' && d[x] ? 'red' : ''}"><b>${d[x]}</b><span>${['open sites', 'need action', 'inspected in 30 days'][i]}</span></div>`).join('')}
+      ${d.houses ? `<div class="stat ${d.houses.within < d.houses.total ? 'warn' : ''}"><b>${d.houses.total ? Math.round((d.houses.within / d.houses.total) * 100) : '-'}%</b><span>houses within ${d.houses.limit} m (median ${d.houses.median ?? '-'} m)</span></div>` : ''}
+      ${d.numbers.map((n) => `<div class="stat"><b>${n.agg === 'total' ? n.sumRecent : n.mean ?? '-'}</b><span>${esc(n.label)} ${n.agg === 'total' ? '(total of ' + n.readings + ' readings, 30 days)' : '(average)'}</span></div>`).join('')}</div>
+      ${d.categories.map((c) => c.counts.length ? `<p class="sub"><b>${esc(c.label)}:</b> ${c.counts.map(([x, n]) => `<span class="pill ${c.risky.includes(x) ? 'red' : ''}">${esc(x)} ${n}</span>`).join(' ')}</p>` : '').join('')}
+      ${d.houses && d.houses.far.length ? `<p class="sub">Houses beyond ${d.houses.limit} m: ${d.houses.far.slice(0, 25).map((x) => `<a href="#/house/${x.id}">${esc(x.houseNo)}${x.d != null ? ' (' + x.d + ' m)' : ''}</a>`).join(', ')}</p>` : ''}</div>`; }).join('');
+  }
+
   /* ---------- Forms for each kind ---------- */
+
+  /* =====================================================================
+     Animal health (One Health), food shops, family nutrition (purchases, stock checks, meal photos),
+     and the shop / family modes of the app.
+     ===================================================================== */
+  const SHOP_COLS = ['purchases', 'pantry', 'meals'];
+  const useMode = () => (settings.use && settings.use.mode) || 'team';
+  const SPECIES_SORT = Object.keys(AN.SPECIES);
+  const FLAG_PILL = {urgent: 'red', high: 'warn', routine: ''};
+
+  function metElsewhereCard(h, ppl) {
+    const g = S.get('grids', h.gridId) || {};
+    const c = LK.houseCandidates(ppl.filter((p) => F.isActive(p)), S.list('people').filter((p) => p.unlocated), {area: g.village, parentOf: parentName}).slice(0, 6);
+    if (!c.length) return '';
+    const fams = S.list('families', {houseId: h.id});
+    return `<div class="card"><h2>👀 Met elsewhere, may live here</h2><p class="sub">Ask the family. If yes, add the person (they get their HDSS ID and keep all results from the school, workplace or camp).</p><div class="list">${c.map((x) => `<div class="item"><span class="grow"><b>${esc(x.person.name)} · ${esc(sexAge(x.person))}</b><small>met at ${esc(x.person.metAt || '?')} · ${esc(x.why.join('; '))}</small></span>
+      <span class="end">${x.same ? `<button class="btn small" data-mergeun="${x.person.id}" data-into="${x.same.person.id}">Same as ${esc(x.same.person.name)}: merge</button>` : fams.map((f) => `<button class="btn small" data-settle="${x.person.id}" data-fam="${f.id}">Add to family of ${esc(f.head)}</button>`).join('')}</span></div>`).join('')}</div></div>`;
+  }
+  function bindMetElsewhere(h, ppl) {
+    $$('[data-mergeun]').forEach((b) => b.addEventListener('click', () => mergePeople(b.dataset.into, b.dataset.mergeun)));
+    $$('[data-settle]').forEach((b) => b.addEventListener('click', async () => {
+      const p = S.get('people', b.dataset.settle), f = S.get('families', b.dataset.fam);
+      const r = await ask('Add ' + p.name + ' to the family of ' + f.head, '', [{key: 'relation', label: 'Relation to head', type: 'select', options: Object.keys(Q.RELATIONS)}]);
+      if (!r) return;
+      const s2 = LK.settle(p, {house: h, family: f, grid: S.get('grids', h.gridId), members: ppl, relation: r.relation});
+      await S.save('people', s2); await logVisit(h.gridId, 'house', 'house', h.id, {note: 'Added ' + p.name + ' (met at ' + (p.metAt || '?') + ')'});
+      toast('Added. HDSS ID ' + (s2.hdssId || '-') + '; results from ' + (p.metAt || 'the place') + ' stay on the record.'); route();
+    }));
+  }
+  function animalsCard(h) {
+    const hold = S.list('animals', {houseId: h.id}).sort((a, b) => SPECIES_SORT.indexOf(a.species) - SPECIES_SORT.indexOf(b.species));
+    return `<div class="card"><div class="row sb"><h2>🐾 Animals of this house</h2><button class="btn small ghost" id="addanimal">+ Animals</button></div>
+      ${hold.length ? `<div class="list">${hold.map((x) => { const S2 = AN.SPECIES[x.species] || AN.SPECIES.other; const fl = AN.holdingFlags(x);
+        return `<button class="item" data-animal="${x.id}"><span class="ic">${S2.icon}</span><span class="grow"><b>${esc(S2.label)}: ${x.count}</b>
+          <small>${esc(x.kept || 'where kept not recorded')}${x.distanceM != null ? ' · ' + x.distanceM + ' m from the house' : ''}${x.sick ? ' · ' + x.sick + ' sick' : ''}${x.deaths ? ' · ' + x.deaths + ' died (30 days)' : ''} · updated ${fmt(x.updated)}</small>
+          <small>${fl.map((f) => `<span class="pill ${FLAG_PILL[f.level]}">${esc(f.text)}</span>`).join(' ')}</small></span></button>`; }).join('')}</div>
+        <p class="sub">Tap an entry to update it (set the number to 0 to remove). Zoonoses to watch: ${esc([...new Set(hold.map((x) => (AN.SPECIES[x.species] || {}).zoonoses).filter(Boolean))].join('; '))}.</p>`
+        : '<p class="sub">No animals recorded. Cattle, goats, pigs, poultry, pet dogs and cats kept by the family, with where they are kept.</p>'}</div>`;
+  }
+  async function animalDialog(h, existing) {
+    let species = existing && existing.species;
+    if (!species) {
+      const r = await ask('Animals kept by this house', '', [{key: 'species', label: 'Which animals', type: 'select', options: Object.entries(AN.SPECIES).map(([k, v]) => [k, v.icon + ' ' + v.label])}]);
+      if (!r) return; species = r.species;
+      const dup = S.list('animals', {houseId: h.id}).find((x) => x.species === species);
+      if (dup) existing = dup;
+    }
+    const S2 = AN.SPECIES[species];
+    const fields = AN.holdingFields(species, existing).concat([{key: 'gpsHere', label: 'Record the GPS of the shed now (stand at the shed)', type: 'select', options: ['No', 'Yes']}]);
+    const r = await ask(S2.icon + ' ' + S2.label, `<p class="sub">Zoonoses: ${esc(S2.zoonoses)}. Vaccine dates are reminders only; follow the veterinary officer.</p>`, fields);
+    if (!r) return;
+    if (!(+r.count > 0)) { if (existing) { await S.remove('animals', existing.id); toast('Removed.'); } return route(); }
+    const rec = Object.assign(AN.fromDialog(species, r), {houseId: h.id, gridId: h.gridId, updated: C.today()}, existing ? {id: existing.id} : {});
+    if (r.gpsHere === 'Yes' && navigator.geolocation) {
+      const pos = await new Promise((ok) => navigator.geolocation.getCurrentPosition((p) => ok(p), () => ok(null), {enableHighAccuracy: true, timeout: 15000}));
+      if (pos) { rec.lat = pos.coords.latitude; rec.lon = pos.coords.longitude; if (rec.distanceM == null && C.hasPoint(h)) rec.distanceM = Math.round(C.distance(h, rec)); } else toast('GPS not available; distance kept as entered.');
+    }
+    await S.save('animals', rec);
+    const urgent = AN.holdingFlags(rec).filter((f) => f.level === 'urgent');
+    toast(urgent.length ? 'Saved. URGENT: ' + urgent[0].action : 'Saved.');
+    route();
+  }
+  function bindAnimals(h) {
+    const a = $('#addanimal'); if (a) a.addEventListener('click', () => animalDialog(h));
+    $$('[data-animal]').forEach((b) => b.addEventListener('click', () => animalDialog(h, S.get('animals', b.dataset.animal))));
+  }
+
+  /* ---------- family food records ---------- */
+  const famMembers = (fid) => active(S.list('people', {familyId: fid}).filter((p) => p.status !== 'merged'));
+  function famRecords(f) {
+    const ids = new Set(S.list('people', {familyId: f.id}).map((p) => p.id));
+    const mine = (x) => x.familyId === f.id || (x.personId && ids.has(x.personId));
+    return {purchases: S.list('purchases').filter(mine), checks: S.list('pantry').filter(mine), meals: S.list('meals').filter(mine)};
+  }
+  function famFood(f) { const r = famRecords(f); return FD.familyFood(famMembers(f.id), r.purchases, C.today(), 30, r.checks, r.meals); }
+  function famFoodLine(f) {
+    const r = famFood(f);
+    if (!r.records && !r.meals.meals) return '';
+    if (r.band === 'incomplete') return `<p class="sub">🧺 Food (30 days): ${r.records} record(s), ${r.meals.meals} meal(s) logged <span class="pill">too few to judge: add a stock check</span></p>`;
+    return `<p class="sub">🧺 Food (30 days): ${r.energyPct != null ? 'energy ' + r.energyPct + '% · protein ' + r.proteinPct + '% · ' : ''}${r.groupCount}/12 food groups${r.meals.meals ? ' · ' + r.meals.meals + ' meals logged' : ''} ${r.band === 'incomplete' ? '<span class="pill">few records</span>' : bandPill(r.band, r.band)}</p>`;
+  }
+  /** Purchases kept only as a photo or amount: show the AI's list to accept, or enter the items. */
+  function purchasePhotosCard(ps) {
+    const todo = (ps || []).filter((p) => !p.deleted && !(p.items || []).length).sort((a, b) => (a.date < b.date ? 1 : -1));
+    if (!todo.length) return '';
+    return `<div class="card"><h2>📷 Bought, items not entered yet (${todo.length})</h2><p class="sub">Kept as a photo of the bill or food and the amount. Accept the AI's list (check it first) or enter the items.</p><div class="list">${todo.slice(0, 20).map((p) => `<div class="item">${p.photo ? `<img src="${p.photo}" alt="bill or food photo" class="thumb">` : ''}<span class="grow"><b>${fmt(p.date)} · ₹${p.total || '?'} · ${esc(p.shopName || (FD.SHOPS[p.sellerKind] || {}).label || '')}</b>
+      ${p.ai ? (p.ai.items || []).length ? `<small>🤖 AI read (${Math.round((p.ai.confidence || 0) * 100)}%): ${esc(p.ai.items.map((i) => FD.food(i.food).name + ' ' + i.qty + ' ' + FD.food(i.food).unit + (i.price ? ' ₹' + i.price : '')).join(', '))}${p.ai.total ? ' · bill total ₹' + p.ai.total : ''}</small>` : `<small>🤖 AI could not read it: ${esc(p.ai.note || p.ai.error || '')}</small>` : '<small>Waiting for the AI (runs on the office computer)</small>'}</span>
+      <span class="end">${p.ai && (p.ai.items || []).length ? `<button class="btn small" data-aiitems="${p.id}">Use this list</button> ` : ''}<a class="btn small ghost" href="#/buy?edit=${p.id}">Enter / correct items</a></span></div>`).join('')}</div></div>`;
+  }
+  function bindPurchasePhotos() {
+    $$('[data-aiitems]').forEach((b) => b.addEventListener('click', async () => {
+      const p = S.get('purchases', b.dataset.aiitems), its = p.ai.items.map((i) => ({food: i.food, qty: i.qty, price: i.price || 0}));
+      await S.save('purchases', {id: p.id, items: its, total: p.total || FD.total(its), aiAccepted: true}); toast('Items saved from the photo.'); if (useMode() !== 'team') doSync(false); route();
+    }));
+  }
+  function foodScreen(fid) {
+    const f = S.get('families', fid);
+    if (!f) return notFound();
+    const h = S.get('houses', f.houseId), g = h && S.get('grids', h.gridId);
+    crumbs([[g ? g.code : '', g ? '#/grid/' + g.id + '/houses' : ''], ['House ' + (h ? h.houseNo : ''), h ? '#/house/' + h.id : ''], ['Food', '']]);
+    const rec = famRecords(f), r = famFood(f), mem = famMembers(fid);
+    const shopName = (pu) => pu.shopName || (pu.placeId && (S.get('places', pu.placeId) || {}).name) || '';
+    const stat = (v, label, warn) => `<div class="stat${warn ? ' warn' : ''}"><b>${v ?? '-'}</b><span>${esc(label)}</span></div>`;
+    view.innerHTML = `<div class="card"><div class="row sb"><div><h1>🧺 Food and nutrition: family of ${esc(f.head)}</h1><p class="sub">${mem.length} people eat here · needs about ${r.needKcal} kcal and ${Math.round(r.needProt)} g protein a day (ICMR-NIN 2020)</p></div></div>
+      <div class="row"><a class="btn" href="#/buy?family=${fid}">+ Food bought / received</a><a class="btn ghost" href="#/pantry/${fid}">🧮 Stock check (before the next purchase)</a><a class="btn ghost" href="#/meal/${fid}">📷 Meal photo</a></div>
+      <p class="sub">Eaten = left at the last check + bought − left now − thrown away. ${r.checked ? `Period ${fmt(r.period[0])} to ${fmt(r.period[1])} (between stock checks).` : 'Until there are two stock checks, what was bought stands in for what was eaten (the first check only sets the starting stock).'} Food bought is not food eaten by each person: confirm worrying results with a 24-hour diet recall.</p></div>
+      <div class="card"><h2>Last 30 days ${r.band === 'incomplete' ? '<span class="pill">too few records to judge</span>' : bandPill(r.band, r.band)}</h2>
+        <div class="stats">${stat(r.energyPct != null ? r.energyPct + '%' : null, 'of energy needs', r.energyPct < 70)}${stat(r.proteinPct != null ? r.proteinPct + '%' : null, 'of protein needs', r.proteinPct < 70)}
+        ${stat(r.groupCount + '/12', 'food groups')}${stat(r.asfDays, 'days with milk, egg, meat or fish bought')}${stat(r.oilG != null ? r.oilG + ' g' : null, 'oil per person a day', r.oilG > 30)}
+        ${stat(r.sugarG != null ? r.sugarG + ' g' : null, 'sugar per person a day', r.sugarG > 25)}${stat(r.saltG != null ? r.saltG + ' g' : null, 'salt per person a day', r.saltG > 5)}${stat(r.spendDay ? '₹' + r.spendDay : null, 'food spend per person a day')}
+        ${stat(r.discardedKcalPct != null ? r.discardedKcalPct + '%' : null, 'thrown away', r.discardedKcalPct >= 10)}${stat(r.upfPct != null ? r.upfPct + '%' : null, 'spent on snacks / sugary drinks', r.upfPct >= 20)}
+        ${stat(r.meals.meals, 'meals logged (' + r.meals.photos + ' with photo)')}${stat(r.meals.avgGroups, 'food groups a day in logged meals', r.meals.avgGroups != null && r.meals.avgGroups < 4)}</div>
+        ${r.flags.length ? `<ul>${r.flags.map((x) => `<li>${esc(x[0])}</li>`).join('')}</ul>` : ''}
+        ${r.groups.length ? `<p class="sub">Groups: ${esc(r.groups.join(' · '))}</p>` : ''}
+        <p class="sub">Sources: ${esc(Object.entries(r.bySource).map(([k, v]) => k + ' ' + v).join(' · ') || '-')}</p></div>
+      ${purchasePhotosCard(rec.purchases)}<div class="card"><h2>Food bought / received</h2>${rec.purchases.length ? `<table class="vtable">${rec.purchases.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30).map((pu) => `<tr><td>${fmt(pu.date)}</td><td>${esc(pu.source || 'Bought')}${shopName(pu) ? ' · ' + esc(shopName(pu)) : ''}<br><small>${esc((pu.items || []).map((it) => FD.food(it.food).name + ' ' + it.qty + ' ' + FD.food(it.food).unit).join(', '))}</small></td><td>₹${pu.total || 0}<br><small>${esc(pu.pay || '')}${pu.by && pu.by !== 'team' ? ' · entered by ' + esc(pu.by) : ''}</small></td></tr>`).join('')}</table>` : '<p class="sub">None yet.</p>'}</div>
+      <div class="card"><h2>Stock checks</h2>${rec.checks.length ? `<table class="vtable">${rec.checks.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10).map((c) => `<tr><td>${fmt(c.date)}</td><td><small>Left: ${esc(Object.entries(c.left || {}).filter(([, q]) => q > 0).map(([k, q]) => FD.food(k).name + ' ' + q).join(', ') || 'nothing')}</small><br><small>Thrown away: ${esc(Object.entries(c.discarded || {}).filter(([, q]) => q > 0).map(([k, q]) => FD.food(k).name + ' ' + q).join(', ') || 'nothing')}${c.reason ? ' (' + esc(c.reason) + ')' : ''}</small></td></tr>`).join('')}</table>` : '<p class="sub">None yet. Before the next big purchase, note what is left and what was thrown away.</p>'}</div>
+      <div class="card"><h2>Meals logged</h2>${rec.meals.length ? `<div class="list">${rec.meals.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20).map((m) => `<div class="item">${m.photo ? `<img src="${m.photo}" alt="meal photo" style="width:72px;height:72px;object-fit:cover;border-radius:8px">` : '<span class="ic">🍽</span>'}
+        <span class="grow"><b>${fmt(m.date)} · ${esc(m.meal || '')}</b><small>${esc((m.dishes || '') + (m.dishes ? ' · ' : ''))}${(m.groups || []).length} groups: ${esc((m.groups || []).map((x) => x.split(' (')[0]).join(', '))}</small>
+        ${m.ai ? `<small>🤖 AI suggests (${esc(m.ai.model || '')}, confidence ${Math.round((m.ai.confidence || 0) * 100)}%): ${esc((m.ai.groups || []).map((x) => x.split(' (')[0]).join(', ') || m.ai.note || '-')}${m.ai.dishes && m.ai.dishes.length ? ' · ' + esc(m.ai.dishes.join(', ')) : ''}</small>` : m.photo ? '<small>Waiting for the AI on the office laptop</small>' : ''}</span>
+        ${m.ai && !m.aiAccepted && (m.ai.groups || []).length ? `<span class="end"><button class="btn small ghost" data-aiok="${m.id}">Use AI groups</button></span>` : ''}</div>`).join('')}</div>` : '<p class="sub">None yet. Mothers can photograph the cooked food once a day and tick the food groups.</p>'}</div>`;
+    bindPurchasePhotos();
+    $$('[data-aiok]').forEach((b) => b.addEventListener('click', async () => { const m = S.get('meals', b.dataset.aiok); await S.save('meals', {id: m.id, groups: [...new Set((m.groups || []).concat(m.ai.groups))], aiAccepted: true}); toast('Food groups updated.'); route(); }));
+  }
+
+  /* ---------- scanning a family card into a field ---------- */
+  function scanInto(video, cv, onText) {
+    if (!navigator.mediaDevices || !window.jsQR) return toast('Camera scanning is not available here: type the code.');
+    navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}}).then((s) => {
+      camStream = s; video.hidden = false; video.srcObject = s; video.play();
+      const ctx = cv.getContext('2d', {willReadFrequently: true});
+      const tick = () => {
+        if (!camStream || !document.body.contains(video)) return stopCamera();
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          cv.width = video.videoWidth; cv.height = video.videoHeight; ctx.drawImage(video, 0, 0);
+          const r = window.jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+          if (r && r.data) { stopCamera(); video.hidden = true; return onText(r.data); }
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }).catch(() => toast('Camera not available: type the code.'));
+  }
+  /** Who a card code points to: {familyId} or {personId}, or null. */
+  function cardTarget(text) {
+    const sc = ID.parseScan(text);
+    if (sc.kind === 'family') return {familyId: sc.id};
+    if (sc.kind === 'person') { const p = S.get('people', sc.id); return p && p.familyId ? {familyId: p.familyId} : {personId: sc.id}; }
+    if (S.get('families', String(text).trim())) return {familyId: String(text).trim()};
+    return null;
+  }
+  const famLabel = (t) => { if (!t) return ''; const f = t.familyId && S.get('families', t.familyId); if (f) return 'Family of ' + f.head; return (t.familyId ? 'Family card ' : 'Person card ') + '…' + String(t.familyId || t.personId).slice(-6); };
+
+  /* ---------- buying: shop counter, family self-entry, staff entry ---------- */
+  function buyScreen() {
+    const mode = useMode();
+    let target = q('family') ? {familyId: q('family')} : mode === 'family' && settings.use.familyId ? {familyId: settings.use.familyId} : null;
+    let shop = null;
+    if (mode === 'shop') shop = {id: settings.use.shopId, name: settings.use.shopName, upi: settings.use.upi};
+    else if (q('shop')) { const p = S.get('places', q('shop')); if (p) shop = {id: p.id, name: p.name, upi: (p.fields || {}).upiId}; }
+    const fam = target && target.familyId && S.get('families', target.familyId), house = fam && S.get('houses', fam.houseId);
+    const nearShops = mode === 'team' ? S.list('places').filter((p) => FD.isShop(p.type) && p.status !== 'closed' && (!house || p.gridId === house.gridId)) : [];
+    crumbs(mode === 'team' ? [[fam ? 'Food: family of ' + fam.head : 'Food', fam ? '#/food/' + fam.id : ''], ['Food bought', '']] : [['Food bought', '']]);
+    const editing = q('edit') && S.get('purchases', q('edit'));
+    if (editing) target = editing.familyId ? {familyId: editing.familyId} : editing.personId ? {personId: editing.personId} : target;
+    const opt = (f) => `<option value="${f.id}">${esc(f.name)} (${f.unit})</option>`;
+    const foodOpts = `<optgroup label="Groceries, vegetables, meat, milk">${FD.FOODS.filter((f) => !f.ready && f.id !== 'other').map(opt).join('')}</optgroup><optgroup label="Ready food (hotel, mess, tiffin, tea, bakery)">${FD.FOODS.filter((f) => f.ready).map(opt).join('')}</optgroup><option value="other">Other (non-food or not listed)</option>`;
+    const sellers = mode === 'shop' ? [] : S.list('shopinfo').filter((x) => !x.deleted);
+    let photo = editing ? editing.photo || null : null;
+    const lineHtml = () => `<div class="row bline"><select class="grow bf">${foodOpts}</select><input class="bq" type="number" step="any" min="0" placeholder="qty" style="width:5.5em"><input class="bp" type="number" step="any" min="0" placeholder="₹ price" style="width:6.5em"><button class="btn small ghost bx" type="button" aria-label="Remove line">✕</button></div>`;
+    view.innerHTML = `<div class="card"><h1>🧾 ${mode === 'shop' ? 'Sale at ' + esc(shop.name || 'this shop') : 'Food bought or received'}</h1>
+      ${mode === 'shop' ? '<p class="sub">Scan the family\'s CareGrid card, enter what they bought, take payment. Only the card code is kept on this phone: no names, no health data.</p>' : ''}
+      <div class="field"><label>Family</label><div class="row"><input id="fam" class="grow" placeholder="Scan or type the family card code" value="${target ? esc(target.familyId ? 'CG:F:' + target.familyId : 'CG:P:' + target.personId) : ''}" ${mode === 'family' ? 'readonly' : ''}>${mode !== 'family' ? '<button class="btn ghost" id="scanfam" type="button">📷 Scan card</button>' : ''}</div><small id="famname">${esc(famLabel(target))}</small>
+        <video id="cam" playsinline muted hidden style="width:100%;max-width:360px;border-radius:12px;background:#000"></video><canvas id="cv" hidden></canvas></div>
+      <div class="row"><div class="field grow"><label>Date</label><input id="bdate" type="date" value="${C.today()}"></div>
+        <div class="field grow"><label>Where from</label><select id="bsrc">${FD.SOURCES.map((s) => `<option>${s}</option>`).join('')}</select></div></div>
+      ${mode === 'team' ? `<div class="field"><label>Shop</label><select id="bshop"><option value="">Other / not listed</option>${nearShops.map((p) => `<option value="${p.id}" ${shop && shop.id === p.id ? 'selected' : ''}>${esc((Q.PLACE_TYPES[p.type] || {}).icon || '')} ${esc(p.name || '')}</option>`).join('')}</select></div>` : ''}
+      ${mode === 'family' ? `<div class="field"><label for="bseller">Bought from</label><select id="bseller"><option value="">Choose…</option>${sellers.length ? `<optgroup label="Sellers on CareGrid">${sellers.map((x) => `<option value="cg:${x.shopId}">${esc((FD.SHOPS[x.kind] || {}).icon || '🏪')} ${esc(x.name)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Another seller (not on CareGrid)">${Object.entries(FD.SHOPS).map(([k, T]) => `<option value="k:${k}">${T.icon} ${esc(T.label)}</option>`).join('')}<option value="k:other">📍 Other (market, online, relative…)</option></optgroup></select></div>
+        <div class="field" id="bnamebox" hidden><label for="bshopname">Seller's name (optional)</label><input id="bshopname"></div>` : ''}
+      ${mode === 'team' ? `<div class="field" id="bkindbox"><label for="bkind">Kind of seller (if not listed above)</label><select id="bkind">${Object.entries(FD.SHOPS).map(([k, T]) => `<option value="${k}">${T.icon} ${esc(T.label)}</option>`).join('')}<option value="other">Other</option></select></div><div class="field"><label for="bshopname">Seller's name (optional)</label><input id="bshopname"></div>` : ''}
+      ${mode !== 'shop' ? `<p class="sub">Write what you bought, <b>or</b> just take a photo of the bill or the food and type the amount paid: the health team's AI reads the photo and you (or your volunteer) accept the list.</p>` : ''}
+      <h2>Items</h2><div id="lines">${lineHtml()}${lineHtml()}${lineHtml()}</div><button class="btn small ghost" id="addline" type="button">+ Another item</button>
+      ${mode !== 'shop' ? `<details class="more" id="bphbox" ${photo ? 'open' : ''}><summary>📷 No list? Photo of the bill or the food</summary>${photoField('bph', 'Photo of the bill, or of the food bought (no faces)')}${photo ? `<img src="${photo}" alt="" class="thumb">` : ''}
+        <div class="row"><div class="field grow"><label for="bphk">The photo shows</label><select id="bphk"><option value="bill">A bill / receipt</option><option value="food">The food (plate, parcel, items)</option></select></div><div class="field grow"><label for="bamount">Amount paid (₹)</label><input id="bamount" type="number" min="0" step="any" value="${editing && !(editing.items || []).length ? esc(editing.total || '') : ''}"></div></div></details>` : ''}
+      <p><b>Total: ₹<span id="btotal">0</span></b></p>
+      <div class="field"><label>Paid by</label><select id="bpay">${FD.PAY.map((p) => `<option>${p}</option>`).join('')}</select></div>
+      <div id="upibox"></div>
+      <div class="row"><button class="btn" id="bsave">Save</button></div></div>
+      ${mode === 'shop' ? `<div class="card"><h2>Today on this phone</h2>${(() => { const t = S.list('purchases').filter((x) => x.date === C.today() && x.placeId === shop.id); return `<p>${t.length} sale(s) · ₹${Math.round(t.reduce((s, x) => s + (+x.total || 0), 0))} · ${t.filter((x) => x.pay === 'UPI').length} by UPI</p>`; })()}</div>` : ''}`;
+    const lines = $('#lines');
+    const sum = () => FD.total($$('.bline').map((l) => ({price: $('.bp', l).value}))) || (+($('#bamount') || {}).value || 0);
+    bindPhoto('bph', (p) => { photo = p; });
+    if ($('#bseller')) $('#bseller').addEventListener('change', () => { $('#bnamebox').hidden = !$('#bseller').value.startsWith('k:'); });
+    if (editing) {
+      $('#bdate').value = editing.date; $('#bsrc').value = editing.source || 'Bought'; $('#bpay').value = editing.pay || 'Cash';
+      const its = (editing.items || []).length ? editing.items : (editing.ai && editing.ai.items) || [];
+      while ($$('.bline').length < its.length) lines.insertAdjacentHTML('beforeend', lineHtml());
+      its.forEach((it, i) => { const l = $$('.bline')[i]; $('.bf', l).value = it.food; $('.bq', l).value = it.qty; $('.bp', l).value = it.price || ''; });
+      if ($('#bphk') && editing.photoKind) $('#bphk').value = editing.photoKind;
+      if ($('#bseller') && editing.placeId) $('#bseller').value = 'cg:' + editing.placeId; else if ($('#bseller') && editing.sellerKind) { $('#bseller').value = 'k:' + editing.sellerKind; $('#bnamebox').hidden = false; $('#bshopname').value = editing.shopName || ''; }
+    }
+    if ($('#bamount')) $('#bamount').addEventListener('input', () => { $('#btotal').textContent = sum(); });
+    const curShop = () => { if (mode !== 'team') return shop; const id = $('#bshop').value; const p = id && S.get('places', id); return p ? {id: p.id, name: p.name, upi: (p.fields || {}).upiId} : null; };
+    const showUpi = () => {
+      const s = curShop(), link = $('#bpay').value === 'UPI' && s && s.upi ? FD.upiLink(s.upi, s.name, sum(), 'CareGrid food') : null;
+      $('#upibox').innerHTML = $('#bpay').value !== 'UPI' ? '' : link ? `<div class="card"><p class="sub">Customer scans this with any UPI app (amount ₹${sum()} filled in). CareGrid does not see the payment: tick it after the shop's UPI app shows it received.</p><div style="max-width:220px">${qrSvg(link)}</div>
+        <div class="row"><a class="btn small ghost" href="${esc(link)}">Open UPI app on this phone</a></div><div class="field"><label>UPI reference number (optional, 12 digits)</label><input id="bupiref" inputmode="numeric" maxlength="12"></div></div>`
+        : '<p class="sub">Add the shop\'s UPI ID (in the shop\'s inspection, or in Settings on a shop phone) to show a payment QR here.</p>';
+    };
+    const recalc = () => { $('#btotal').textContent = sum(); showUpi(); };
+    lines.addEventListener('input', recalc);
+    lines.addEventListener('click', (e) => { if (e.target.classList.contains('bx')) { e.target.closest('.bline').remove(); recalc(); } });
+    $('#addline').addEventListener('click', () => { lines.insertAdjacentHTML('beforeend', lineHtml()); });
+    $('#bpay').addEventListener('change', showUpi);
+    if ($('#bshop')) $('#bshop').addEventListener('change', showUpi);
+    const setTarget = (text) => { target = cardTarget(text); $('#fam').value = text; $('#famname').textContent = target ? famLabel(target) : 'Not a CareGrid family or person card.'; };
+    $('#fam').addEventListener('change', () => setTarget($('#fam').value.trim()));
+    if ($('#scanfam')) $('#scanfam').addEventListener('click', () => scanInto($('#cam'), $('#cv'), setTarget));
+    $('#bsave').addEventListener('click', async () => {
+      if (!target) return toast('Scan or type the family card first.');
+      const items = $$('.bline').map((l) => ({food: $('.bf', l).value, qty: +$('.bq', l).value || 0, price: +$('.bp', l).value || 0})).filter((x) => x.qty > 0);
+      const amount = +($('#bamount') || {}).value || 0;
+      if (!items.length && !photo && !amount) return toast(mode === 'shop' ? 'Enter at least one item with a quantity.' : 'Enter the items, or add a photo of the bill / food and the amount paid.');
+      let s = curShop(), sellerKind = mode === 'team' && !s ? $('#bkind').value : null;
+      if (mode === 'family') {
+        const v = $('#bseller').value;
+        if (!v && $('#bsrc').value === 'Bought') return toast('Choose where you bought it.');
+        if (v.startsWith('cg:')) { const inf = S.list('shopinfo').find((x) => x.shopId === v.slice(3)); s = inf ? {id: inf.shopId, name: inf.name, family: true} : null; sellerKind = inf ? inf.kind : null; }
+        else if (v.startsWith('k:')) sellerKind = v.slice(2);
+        const dup = s && S.list('purchases').find((x) => x.id !== (editing || {}).id && x.familyId === target.familyId && x.placeId === s.id && x.date === ($('#bdate').value || C.today()) && x.by === 'shop');
+        if (dup && !confirm(s.name + ' has already recorded a sale to you on this day (₹' + dup.total + '). Save this as another purchase?')) return;
+      }
+      const f2 = target.familyId && S.get('families', target.familyId), h2 = f2 && S.get('houses', f2.houseId);
+      await S.save('purchases', Object.assign({}, target, editing ? {id: editing.id} : {}, {date: $('#bdate').value || C.today(), source: $('#bsrc').value, items, total: FD.total(items) || amount, pay: $('#bpay').value,
+        photo: mode === 'shop' ? null : photo, photoKind: photo && $('#bphk') ? $('#bphk').value : null, ai: items.length ? (editing ? editing.ai || null : null) : null, aiAccepted: !!(editing && editing.ai && items.length), sellerKind,
+        upiRef: $('#bupiref') ? $('#bupiref').value.trim() : '', placeId: s ? s.id : null, shopId: s && !s.family ? s.id : null, shopName: s ? s.name : ($('#bshopname') ? $('#bshopname').value.trim() : ''),
+        gridId: h2 ? h2.gridId : null, houseId: h2 ? h2.id : null, by: mode}));
+      toast('Saved.' + (mode === 'team' ? '' : ' It will upload at the next sync.'));
+      if (mode === 'shop') { stopCamera(); return route(); }
+      go(mode === 'team' && target.familyId ? '#/food/' + target.familyId : '#/');
+    });
+  }
+
+  /* ---------- stock check before the next purchase ---------- */
+  function pantryScreen(fid) {
+    const f = S.get('families', fid), mode = useMode();
+    const ids = new Set(S.list('people', {familyId: fid}).map((p) => p.id));
+    const mine = (x) => x.familyId === fid || (x.personId && ids.has(x.personId));
+    const checks = S.list('pantry').filter(mine).sort((a, b) => (a.date < b.date ? -1 : 1)), last = checks.slice(-1)[0];
+    const since = last ? last.date : C.addDays(C.today(), -30);
+    const bought = {};
+    for (const pu of S.list('purchases').filter((x) => mine(x) && x.date >= since)) for (const it of pu.items || []) bought[it.food] = (bought[it.food] || 0) + (+it.qty || 0);
+    for (const [k, v] of Object.entries((last && last.left) || {})) if (v > 0) bought[k] = (bought[k] || 0) + v;
+    const foods = Object.keys(bought).filter((k) => k !== 'other');
+    crumbs(mode === 'team' && f ? [['Food: family of ' + f.head, '#/food/' + fid], ['Stock check', '']] : [['Stock check', '']]);
+    view.innerHTML = `<div class="card"><h1>🧮 Stock check${f ? ': family of ' + esc(f.head) : ''}</h1>
+      <p class="sub">Do this just before the next big purchase. For each food, how much is left in the kitchen, and how much was thrown away, spoiled or given to animals since ${last ? 'the last check on ' + fmt(last.date) : 'the last month'}.</p>
+      <table class="vtable" id="ptab"><tr><th>Food</th><th>Had (bought + left before)</th><th>Left now</th><th>Thrown away</th></tr>
+      ${foods.map((k) => `<tr data-food="${k}"><td>${esc(FD.food(k).name)}</td><td>${Math.round(bought[k] * 100) / 100} ${esc(FD.food(k).unit)}</td><td><input class="pl" type="number" step="any" min="0" style="width:6em"></td><td><input class="pd" type="number" step="any" min="0" style="width:6em"></td></tr>`).join('')}</table>
+      <div class="row"><select id="pextra"><option value="">+ Another food…</option>${FD.FOODS.filter((x) => !foods.includes(x.id) && x.id !== 'other').map((x) => `<option value="${x.id}">${esc(x.name)} (${x.unit})</option>`).join('')}</select></div>
+      <div class="field"><label>Main reason food was thrown away</label><select id="preason"><option value="">None thrown away</option>${FD.DISCARD_REASONS.map((x) => `<option>${x}</option>`).join('')}</select></div>
+      <div class="row"><button class="btn" id="psave">Save stock check</button></div></div>`;
+    $('#pextra').addEventListener('change', (e) => { const k = e.target.value; if (!k) return; $('#ptab').insertAdjacentHTML('beforeend', `<tr data-food="${k}"><td>${esc(FD.food(k).name)}</td><td>-</td><td><input class="pl" type="number" step="any" min="0" style="width:6em"></td><td><input class="pd" type="number" step="any" min="0" style="width:6em"></td></tr>`); e.target.querySelector(`option[value="${k}"]`).remove(); e.target.value = ''; });
+    $('#psave').addEventListener('click', async () => {
+      const left = {}, discarded = {};
+      for (const tr of $$('#ptab tr[data-food]')) { const k = tr.dataset.food, l = $('.pl', tr).value, d = $('.pd', tr).value; if (l !== '') left[k] = +l; if (d !== '' && +d > 0) discarded[k] = +d; }
+      if (!Object.keys(left).length && !Object.keys(discarded).length) return toast('Enter what is left (0 if finished).');
+      const h = f && S.get('houses', f.houseId);
+      await S.save('pantry', {familyId: fid, date: C.today(), left, discarded, reason: $('#preason').value, gridId: h ? h.gridId : null, by: mode});
+      toast('Stock check saved.'); go(mode === 'team' ? '#/food/' + fid : '#/');
+    });
+  }
+
+  /* ---------- meal photo log ---------- */
+  function shrinkPhoto(file, max, quality) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => { const s = Math.min(1, (max || 640) / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', quality || 0.6)); };
+      img.onerror = no; img.src = URL.createObjectURL(file);
+    });
+  }
+  function mealScreen(fid) {
+    const f = S.get('families', fid), mode = useMode();
+    crumbs(mode === 'team' && f ? [['Food: family of ' + f.head, '#/food/' + fid], ['Meal photo', '']] : [['Meal photo', '']]);
+    const hour = new Date().getHours();
+    let photo = null;
+    view.innerHTML = `<div class="card"><h1>📷 Meal log${f ? ': family of ' + esc(f.head) : ''}</h1>
+      <p class="sub">Photograph the plate or the cooking pot from above, in good light. Food only: no faces. Then tick what is in the meal. The AI on the office laptop suggests food groups later; it never replaces your ticks.</p>
+      <div class="row"><div class="field grow"><label>Meal</label><select id="mmeal">${['Breakfast', 'Lunch', 'Dinner', 'Snack'].map((m, i) => `<option ${[hour < 11, hour >= 11 && hour < 16, hour >= 18, hour >= 16 && hour < 18][i] ? 'selected' : ''}>${m}</option>`).join('')}</select></div><div class="field grow"><label>Date</label><input id="mdate" type="date" value="${C.today()}"></div></div>
+      <div class="field"><label>Photo</label><input id="mphoto" type="file" accept="image/*" capture="environment"><div id="mprev"></div></div>
+      <div class="field"><label>What was cooked (e.g. rice, toor dal, palak, curd)</label><input id="mdish"></div>
+      <div class="field"><label>Food groups in this meal (tick all)</label><div class="opts">${AS.HDDS12.map((g) => `<label class="opt"><input type="checkbox" class="mg" value="${esc(g)}">${esc(g)}</label>`).join('')}</div></div>
+      <div class="row"><button class="btn" id="msave">Save</button></div></div>`;
+    $('#mphoto').addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try { photo = await shrinkPhoto(file, 640, 0.6); $('#mprev').innerHTML = `<img src="${photo}" alt="meal photo" style="max-width:240px;border-radius:12px"><small>${Math.round((photo.length * 0.75) / 1024)} KB</small>`; } catch (err) { toast('Could not read the photo.'); }
+    });
+    $('#msave').addEventListener('click', async () => {
+      const groups = $$('.mg').filter((x) => x.checked).map((x) => x.value);
+      if (!groups.length && !photo) return toast('Add a photo or tick at least one food group.');
+      const h = f && S.get('houses', f.houseId);
+      await S.save('meals', {familyId: fid, date: $('#mdate').value || C.today(), meal: $('#mmeal').value, dishes: $('#mdish').value.trim(), groups, photo, ai: null, gridId: h ? h.gridId : null, by: mode});
+      toast('Meal saved.'); go(mode === 'team' ? '#/food/' + fid : '#/');
+    });
+  }
+
+  /* ---------- shop place: counter and summary ---------- */
+  function shopCard(p) {
+    if (!FD.isShop(p.type)) return '';
+    const s = FD.shopSummary(p, S.list('purchases'));
+    const upiOk = !(p.fields || {}).upiId || FD.UPI_RE.test(p.fields.upiId);
+    return `<div class="card"><div class="row sb"><h2>🧾 Sales recorded (30 days)</h2><div class="row"><a class="btn small" href="#/buy?shop=${p.id}">New sale</a><a class="btn small ghost" href="#/cards?place=${p.id}">Shop QR (for the shop phone)</a></div></div>
+      <div class="stats"><div class="stat"><b>${s.sales}</b><span>sales</span></div><div class="stat"><b>${s.families}</b><span>families</span></div><div class="stat"><b>₹${s.value}</b><span>value</span></div><div class="stat"><b>${s.upi}</b><span>paid by UPI</span></div></div>
+      ${s.items.length ? `<p class="sub">Most sold: ${esc(s.items.slice(0, 6).map((x) => x.food.name + ' ' + Math.round(x.qty * 10) / 10 + ' ' + x.food.unit).join(' · '))}</p>` : ''}
+      ${upiOk ? '' : '<p class="pill warn">The UPI ID does not look right (name@bank).</p>'}
+      <p class="sub">To let the shopkeeper record sales on their own phone: Settings → How this phone is used → Shop counter, scan this shop's QR, and give them a shop sync token (it can only upload sales).</p></div>`;
+  }
+
+  /* ---------- grid cards ---------- */
+  function gridFamilies(b) { return S.list('families', {gridId: b.grid.id}).map((f) => Object.assign({}, f, {members: b.people.filter((p) => p.familyId === f.id)})); }
+  function gridFoodData(b) {
+    const fams = gridFamilies(b), ids = new Set(fams.map((f) => f.id)), pids = new Map(b.allPeople.map((p) => [p.id, p.familyId]));
+    const norm = (x) => (x.familyId ? x : Object.assign({}, x, {familyId: pids.get(x.personId)}));
+    const sel = (col) => S.list(col).map(norm).filter((x) => ids.has(x.familyId));
+    return {fams, purchases: sel('purchases'), checks: sel('pantry'), meals: sel('meals')};
+  }
+  function animalsScoreCard(b) {
+    const a = AN.gridAnimals(b);
+    return `<div class="card"><h2>🐾 Animals and One Health</h2><div class="stats">
+      <div class="stat"><b>${a.households}</b><span>households with animals</span></div>
+      ${a.bySpecies.map((s) => `<div class="stat${s.close && s.species === 'pig' ? ' warn' : ''}"><b>${s.animals}</b><span>${esc((AN.SPECIES[s.species] || {}).icon || '')} ${esc((AN.SPECIES[s.species] || {}).label || s.species)} (${s.households} houses${s.close ? ', ' + s.close + ' kept close' : ''}${s.deaths ? ', ' + s.deaths + ' died' : ''})</span></div>`).join('')}
+      <div class="stat${a.petVaxPct != null && a.petVaxPct < 70 ? ' warn' : ''}"><b>${a.petVaxPct ?? '-'}%</b><span>pet dogs / cats vaccinated (of ${a.petN})</span></div>
+      <div class="stat"><b>${a.streetDogs}</b><span>street dogs at ${a.spots} count spots</span></div>
+      <div class="stat${a.sterilisedPct != null && a.sterilisedPct < 70 ? ' warn' : ''}"><b>${a.sterilisedPct ?? '-'}%</b><span>street dogs ear-notched (target 70%)</span></div>
+      <div class="stat"><b>${a.bites90}</b><span>animal bites in 90 days (${a.bitesFollowed} followed up, ${a.biteHigh} need action)</span></div>
+      <div class="stat${a.urgent ? ' warn' : ''}"><b>${a.urgent}</b><span>urgent animal signals</span></div></div>
+      <p class="sub">Count free-roaming animals with a <a href="#/new/place?grid=${b.grid.id}&type=roaming">🐕 count spot</a>; record household animals on each house page. Report sick or dead animals to the veterinary officer.</p></div>`;
+  }
+  function foodScoreCard(b) {
+    const d = gridFoodData(b), g = FD.gridFood(b, d.fams, d.purchases, C.today(), d.checks, d.meals);
+    const pr = Object.entries(g.prices).filter(([, v]) => v != null);
+    return `<div class="card"><h2>🛒 Food environment and family nutrition</h2><div class="stats">
+      ${Object.entries(FD.SHOPS).map(([k, T]) => `<div class="stat${T.essential && g.reach[k] != null && g.reach[k] < 50 ? ' warn' : ''}"><b>${g.byType[k]}</b><span>${T.icon} ${esc(T.label)}${T.essential && g.reach[k] != null ? ` · ${g.reach[k]}% of houses within ${T.houseDistance} m` : ''}</span></div>`).join('')}
+      <div class="stat${g.unsafe ? ' warn' : ''}"><b>${g.unsafe}</b><span>food sellers needing action</span></div>
+      <div class="stat"><b>${g.recording}/${d.fams.length}</b><span>families with food records (${g.complete} enough to judge)</span></div>
+      <div class="stat${g.low.length ? ' warn' : ''}"><b>${g.low.length}</b><span>families under 70% of energy needs</span></div>
+      <div class="stat"><b>${g.mealsLogged}</b><span>meals logged (${g.mealPhotos} photos, ${g.aiPending} waiting for AI)</span></div></div>
+      ${pr.length ? `<p class="sub">Average prices: ${esc(pr.map(([k, v]) => k + ' ₹' + v).join(' · '))}</p>` : ''}
+      ${g.low.length ? `<p class="sub">Check: ${g.low.map((f) => `<a href="#/food/${f.id}">family of ${esc(f.head)}</a>`).join(', ')}</p>` : ''}</div>`;
+  }
+
+  /* =====================================================================
+     Family, shop and department phones (community.js): problems reported on the map, service requests,
+     grocery orders, shop enrolment, catalogue, orders, credit book; joining with a volunteer's approval;
+     and the team inbox where volunteers check what came in.
+     ===================================================================== */
+  const scope = () => settings.use || {};
+  const STATUS = {new: ['Waiting for the volunteer to check', 'warn'], accepted: ['Checked, sent for action', ''], in_progress: ['Work started', ''], done: ['Fixed (volunteer to confirm)', 'ok'],
+    closed: ['Fixed and confirmed', 'ok'], rejected: ['Not accepted', 'red'], placed: ['Sent to the shop', 'warn'], ready: ['Ready', 'ok'], delivered: ['Delivered', 'ok'],
+    cancelled: ['Cancelled', 'red'], declined: ['Shop could not supply', 'red'], pending: ['Waiting', 'warn'], approved: ['Approved', 'ok']};
+  const statusPill = (s) => { const m = STATUS[s] || [s || '?', '']; return `<span class="pill ${m[1]}">${esc(m[0])}</span>`; };
+  const SHOP_WHY = ['A free sales book and credit (udhaar) book on your phone, backed up safely. Nobody else sees your credit book.',
+    'Orders from families near you, for pickup or home delivery.',
+    'A UPI QR with the bill amount filled in: money goes straight from the customer\'s bank to yours. CareGrid never touches it.',
+    'Your hygiene grade (A / B / C, checked by the health team) is shown to families, and checked shops come first in their list.',
+    'Daily, weekly and monthly sales totals and your best-selling items.',
+    'Help from the health team with FSSAI registration and food safety, and a "Checked shop" poster for your counter.',
+    'Families see your price list and what is in stock, so they come when you have it.'];
+  function photoField(id, label) { return `<div class="field"><label for="${id}">${esc(label || 'Photo (of the problem only, no faces)')}</label><input id="${id}" type="file" accept="image/*" capture="environment"><div id="${id}_prev"></div></div>`; }
+  function bindPhoto(id, onPhoto) {
+    const i = $('#' + id); if (!i) return;
+    i.addEventListener('change', async () => { const f = i.files && i.files[0]; if (!f) return; const ph = await shrinkPhoto(f, 800, 0.6); $('#' + id + '_prev').innerHTML = `<img src="${ph}" alt="" class="thumb">`; onPhoto(ph); });
+  }
+  function hereNow() {
+    return new Promise((ok) => { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition((p) => ok({lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy)}), () => ok(null), {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000}); });
+  }
+  const geoLink = (r) => (C.hasPoint(r) ? `<a class="btn small ghost" href="geo:${r.lat},${r.lon}?q=${r.lat},${r.lon}">🧭 Open in maps</a>` : '');
+  const thumb = (ph) => (ph ? `<img src="${ph}" alt="" class="thumb">` : '');
+  const nearestGrid = (pt) => { const gs = S.list('grids'); if (!gs.length) return null; if (!C.hasPoint(pt)) return gs[0]; return gs.slice().sort((a, b) => C.distance(pt, a.centre || C.centre(S.list('houses', {gridId: a.id})) || pt) - C.distance(pt, b.centre || C.centre(S.list('houses', {gridId: b.id})) || pt))[0]; };
+
+  /* ---------- joining: a family, shop or department phone asks; a volunteer (or the admin) approves ---------- */
+  function joinCard() {
+    const j = scope().join;
+    if (settings.training) return '<div class="card"><p class="pill warn">Training mode: nothing is sent.</p></div>';
+    if (settings.sync.token && !j) return '';
+    if (j && j.status === 'pending') return `<div class="card"><p class="pill warn">Waiting for approval (asked on ${fmt(j.at)}).</p><p class="sub">${scope().mode === 'shop' ? 'A volunteer will visit to check the shop.' : 'Your volunteer will confirm it is you.'} You can use this phone meanwhile; what you record is sent once approved.</p><button class="btn small ghost" id="jcheck" type="button">Check now</button></div>`;
+    if (j && j.status === 'rejected') return `<div class="card"><p class="pill red">Not approved${j.reason ? ': ' + esc(j.reason) : ''}.</p><a class="btn small" href="#/join">Ask again</a></div>`;
+    return `<div class="card"><p class="sub">This phone is not connected to the health team yet.</p><a class="btn" href="#/join">Connect this phone</a></div>`;
+  }
+  async function checkJoin(loud) {
+    const u = scope(), j = u.join;
+    if (!j || j.status !== 'pending') return;
+    try {
+      const r = await fetch(j.url.replace(/\/$/, '') + '/api/join/' + j.id + '?s=' + encodeURIComponent(j.secret));
+      const x = await r.json();
+      if (x.status === 'approved' && x.token) {
+        Object.assign(settings.sync, {mode: 'http', url: j.url, token: x.token});
+        if (x.scope.familyId) u.familyId = x.scope.familyId;
+        if (x.scope.shopId) u.shopId = x.scope.shopId;
+        if (x.scope.agency) u.agency = x.scope.agency;
+        if (x.scope.facilityId) u.facilityId = x.scope.facilityId;
+        delete u.join; saveSettings(); toast('Approved. This phone is now connected.'); await doSync(false); return route();
+      }
+      if (x.status === 'rejected') { j.status = 'rejected'; j.reason = x.reason; saveSettings(); return route(); }
+      if (x.collected || r.status === 410) { j.status = 'rejected'; j.reason = x.error; saveSettings(); return route(); }
+      if (loud) toast('Still waiting for approval.');
+    } catch (e) { if (loud) toast('Could not reach the server: ' + e.message); }
+  }
+  function joinScreen() {
+    const u = scope(), mode = useMode();
+    crumbs([['Home', '#/'], ['Connect this phone', '']]);
+    const url = settings.sync.url || (/^https?:/.test(location.protocol) && !/localhost|127\.0/.test(location.host) ? location.origin : '');
+    let photo = null, pt = null;
+    view.innerHTML = `<div class="card"><h1>${mode === 'shop' ? '🏪 Join as a shop' : mode === 'agency' ? '🏛 Join as a department' : mode === 'clinic' ? '🩺 Join as a doctor / ANM / CHO' : '🏠 Connect our family'}</h1>
+      ${mode === 'clinic' ? '<p class="sub">You will see only consultations sent to your facility by field workers, and can ask them to visit patients at home. The health team checks who you are before approving.</p>' : ''}
+      ${mode === 'shop' ? `<p class="sub">Why join (free):</p><ul class="sub">${SHOP_WHY.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : mode === 'agency' ? '<p class="sub">Department staff see only problems the health team has checked, for their department: place, photo and what is wrong, never who reported it. Mark work started and fixed, with a photo.</p>' : '<p class="sub">Your volunteer gave you a family card. Scan it: your volunteer confirms it is you, then you can ask for services, report problems and order groceries.</p>'}
+      <div class="field"><label for="jurl">Health team server address (ask your volunteer)</label><input id="jurl" type="url" value="${esc(url)}" placeholder="https://caregrid.example.org"></div>
+      <div class="row"><div class="field grow"><label for="jname">${mode === 'shop' ? 'Owner name' : 'Your name'}</label><input id="jname" value="${esc(u.name || '')}"></div><div class="field grow"><label for="jphone">Phone</label><input id="jphone" type="tel" value="${esc(u.phone || '')}"></div></div>
+      ${mode === 'family' ? `<div class="field"><label for="jcode">Family card code</label><div class="row"><input id="jcode" class="grow" value="${esc(u.familyId ? 'CG:F:' + u.familyId : '')}" placeholder="CG:F:…"><button class="btn small ghost" id="jscan" type="button">📷 Scan</button></div></div>` : ''}
+      ${mode === 'agency' ? `<div class="field"><label for="jag">Department</label><select id="jag">${Object.entries(CM.AGENCIES).filter(([k]) => k !== 'health').map(([k, a]) => `<option value="${k}">${esc(a.icon + ' ' + a.label)}</option>`).join('')}</select></div><div class="field"><label for="jpost">Post and office (e.g. Sanitary inspector, Ward 4)</label><input id="jpost"></div>` : ''}
+      ${mode === 'clinic' ? `<div class="row"><div class="field grow"><label for="jfac">Facility (sub-centre, PHC, CHC, hospital)</label><input id="jfac" value="${esc(u.facilityName || '')}"></div><div class="field grow"><label for="jrole">Role</label><select id="jrole">${CM.CONSULT_TO.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div><div class="field grow"><label for="jreg">Registration no. (doctors / nurses)</label><input id="jreg"></div></div>` : ''}
+      ${mode === 'shop' ? `<div class="field"><label for="jshop">Shop name</label><input id="jshop" value="${esc(u.shopName || '')}"></div>
+        <div class="field"><label for="jkind">Kind of shop</label><select id="jkind">${Object.entries(FD.SHOPS).map(([k, T]) => `<option value="${k}">${esc(T.icon + ' ' + T.label)}</option>`).join('')}</select></div>
+        <div class="field"><label for="jland">Landmark / street</label><input id="jland"></div>
+        <div class="row"><button class="btn small ghost" id="jgps" type="button">📍 Stand at the shop and take its location</button><span class="sub" id="jgpst"></span></div>
+        <div class="row"><div class="field grow"><label for="jupi">Shop UPI ID (name@bank)</label><input id="jupi" value="${esc(u.upi || '')}"></div><div class="field grow"><label for="jfssai">FSSAI registration / licence no. (if any)</label><input id="jfssai"></div></div>
+        <div class="row"><label class="opt"><input type="checkbox" id="jdel"> We deliver to homes</label><div class="field grow"><label for="jhours">Open hours</label><input id="jhours" placeholder="7 am - 9 pm"></div></div>
+        ${photoField('jph', 'Photo of the shop front')}` : ''}
+      <div class="field"><label for="jnote">Note for the volunteer (optional)</label><input id="jnote"></div>
+      <video id="cam" playsinline muted hidden class="cam"></video><canvas id="cv" hidden></canvas>
+      <div class="row"><button class="btn" id="jsend" type="button">Ask to join</button></div></div>`;
+    if ($('#jscan')) $('#jscan').addEventListener('click', () => scanInto($('#cam'), $('#cv'), (t) => { $('#jcode').value = t; }));
+    if ($('#jgps')) $('#jgps').addEventListener('click', async () => { $('#jgpst').textContent = 'Finding…'; pt = await hereNow(); $('#jgpst').textContent = pt ? 'Saved (±' + pt.acc + ' m)' : 'Location not available'; });
+    bindPhoto('jph', (p) => { photo = p; });
+    $('#jsend').addEventListener('click', async () => {
+      const base = $('#jurl').value.trim().replace(/\/$/, '');
+      if (!/^https?:\/\//.test(base)) return toast('Enter the server address from your volunteer.');
+      if (settings.training) return toast('Training mode: nothing is sent.');
+      const body = {mode, name: $('#jname').value.trim(), phone: $('#jphone').value.trim(), note: $('#jnote').value.trim()};
+      if (mode === 'family') { const sc = ID.parseScan($('#jcode').value); if (sc.kind !== 'family') return toast('Scan the family card (it starts with CG:F:).'); body.familyCode = sc.id; }
+      if (mode === 'agency') Object.assign(body, {agency: $('#jag').value, post: $('#jpost').value.trim()});
+      if (mode === 'clinic') { if (!$('#jfac').value.trim()) return toast('Give your facility.'); Object.assign(body, {facilityName: $('#jfac').value.trim(), post: $('#jrole').value, regNo: $('#jreg').value.trim()}); }
+      if (mode === 'shop') {
+        const upi = $('#jupi').value.trim();
+        if (upi && !FD.UPI_RE.test(upi)) return toast('The UPI ID should look like name@bank.');
+        if (!$('#jshop').value.trim()) return toast('Give the shop name.');
+        body.shop = {name: $('#jshop').value.trim(), kind: $('#jkind').value, owner: body.name, landmark: $('#jland').value.trim(), lat: pt && pt.lat, lon: pt && pt.lon, upi, fssai: $('#jfssai').value.trim(), delivers: $('#jdel').checked, hours: $('#jhours').value.trim(), photo};
+      }
+      try {
+        const r = await fetch(base + '/api/join', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+        const x = await r.json();
+        if (!r.ok) return toast(x.error || 'The server said no (' + r.status + ').');
+        Object.assign(u, {name: body.name, phone: body.phone, join: {id: x.id, secret: x.secret, url: base, status: 'pending', at: C.today()}});
+        if (mode === 'family') u.familyId = body.familyCode;
+        if (mode === 'shop') Object.assign(u, {shopName: body.shop.name, upi: body.shop.upi, shopKind: body.shop.kind});
+        if (mode === 'clinic') Object.assign(u, {facilityName: body.facilityName, role: body.post, regNo: body.regNo});
+        settings.use = u; saveSettings(); toast('Sent. You will be connected once approved.'); go('#/');
+      } catch (e) { toast('Could not reach the server: ' + e.message); }
+    });
+  }
+
+  /* ---------- family phone ---------- */
+  function familyHome() {
+    const u = scope(), fid = u.familyId;
+    const mine = (col) => S.list(col).filter((x) => x.familyId === fid);
+    const open = mine('reports').filter((r) => !['closed', 'rejected'].includes(r.status)).length + mine('requests').filter((r) => !['done', 'rejected'].includes(r.status)).length;
+    const orders = mine('orders').filter((o) => ['placed', 'accepted', 'ready'].includes(o.status)).length;
+    const n = (col) => mine(col).filter((x) => (x.date || '') >= C.addDays(C.today(), -30)).length;
+    view.innerHTML = `${joinCard()}<div class="card"><h1>🏠 ${esc(u.name ? u.name + '\'s family' : 'Our family')}</h1>
+      <p class="sub">Your health team sees what you send here. A shop you order from sees only your order and delivery details.</p>
+      <div class="tiles">
+        <a class="tile" href="#/request"><span>🙋</span><b>Ask for a service</b><small>home visit, BP / sugar, medicines, pregnancy…</small></a>
+        <a class="tile" href="#/report"><span>📍</span><b>Report / tell us</b><small>births, deaths, sickness, dog bites, mosquitoes, garbage, drains</small></a>
+        <a class="tile" href="#/shops"><span>🛒</span><b>Order food / groceries</b><small>${orders ? orders + ' open order(s)' : 'from shops near you'}</small></a>
+        <a class="tile" href="#/mine"><span>📨</span><b>What we sent</b><small>${open ? open + ' open' : 'reports, requests, orders'}</small></a>
+        <a class="tile" href="#/buy"><span>🧺</span><b>Food bought</b><small>${n('purchases')} in 30 days</small></a>
+        <a class="tile" href="#/pantry/${esc(fid)}"><span>🧮</span><b>Stock check</b><small>before the next purchase</small></a>
+        <a class="tile" href="#/meal/${esc(fid)}"><span>📷</span><b>Meal photo</b><small>${n('meals')} in 30 days</small></a>
+        <a class="tile" href="#/reminders"><span>⏰</span><b>Reminders</b><small>medicines, visits, vaccine dates</small></a>
+        <a class="tile" href="#/points"><span>🏅</span><b>Points and gifts</b><small>${(() => { const st = EN.standing(EN.familyEvents(familyData(fid)), 'family', gifts(), []); return st.level.icon + ' ' + st.total + ' points'; })()}</small></a></div>
+      <p class="sub">${esc(CM.EMERGENCY)}</p><div class="row"><a class="btn danger" href="tel:108">📞 Call 108</a></div></div>`;
+  }
+  function reportScreen() {
+    const u = scope(), kind = q('kind'), K = CM.REPORT_KINDS[kind];
+    crumbs([['Home', '#/'], ['Report', '']]);
+    if (!K) {
+      const tile = ([k, x]) => `<a class="tile" href="#/report?kind=${k}"><span>${x.icon}</span><b>${esc(x.label)}</b><small>${x.event ? (x.urgent ? 'urgent: volunteer comes within a day' : 'volunteer confirms on a visit') : esc((CM.AGENCIES[x.agency] || {}).label || '')}</small></a>`;
+      view.innerHTML = `<div class="card"><h1>👀 Something happened in the neighbourhood</h1><p class="sub">Births, deaths, someone sick, a dog bite: tell your volunteer so nobody is missed. You earn points once the volunteer checks it.</p>
+        <div class="tiles">${Object.entries(CM.REPORT_KINDS).filter(([, x]) => x.event).map(tile).join('')}</div></div>
+        <div class="card"><h1>📍 Report a problem or map a place</h1><p class="sub">Your volunteer checks each report, then it goes to the right department. Stand at the place: the phone records where it is.</p>
+        <div class="tiles">${Object.entries(CM.REPORT_KINDS).filter(([, x]) => !x.event).map(([k, x]) => `<a class="tile" href="#/report?kind=${k}"><span>${x.icon}</span><b>${esc(x.label)}</b><small>${esc((CM.AGENCIES[x.agency] || {}).label || '')}</small></a>`).join('')}</div></div>`;
+      return;
+    }
+    let ptype = K.place === '*' ? q('type') : K.place;
+    if (K.place === '*' && !Q.PLACE_TYPES[ptype]) {
+      view.innerHTML = `<div class="card"><h1>📍 Which kind of place?</h1><div class="tiles">${Object.entries(Q.PLACE_TYPES).filter(([k]) => k !== 'other').map(([k, T]) => `<a class="tile" href="#/report?kind=new_place&type=${k}"><span>${T.icon}</span><b>${esc(T.label)}</b></a>`).join('')}<a class="tile" href="#/report?kind=new_place&type=other"><span>📍</span><b>Other</b></a></div></div>`;
+      return;
+    }
+    const T = ptype && Q.PLACE_TYPES[ptype];
+    let photo = null;
+    const list = [{key: 'gps', label: K.event ? 'Where (the house, if you are near it)' : 'Where is it? (stand there)', type: 'gps', vital: true, required: kind !== 'family_change' && !K.event, why: 'So the volunteer and the department can find it.', refs: ['who_gis']},
+      {key: 'landmark', label: 'Landmark / street', type: 'text', vital: true, why: 'Helps find it when GPS is off by a few metres.', refs: ['who_gis']}]
+      .concat(kind === 'family_change' ? [{key: 'change', label: 'What changed', type: 'select', options: CM.FAMILY_CHANGES, vital: true, required: true, why: 'Your volunteer updates the family record at the next visit.', refs: ['who_cbs2014']},
+        {key: 'who', label: 'Who (name)', type: 'text', vital: true, why: 'Which member.', refs: ['who_cbs2014']}, {key: 'when', label: 'When', type: 'date', vital: true, why: 'Births and deaths are counted by date.', refs: ['who_cbs2014']}] : [])
+      .concat(K.event ? [{key: 'who', label: 'Name / house / family (if you know)', type: 'text', vital: true, why: 'So the volunteer finds them quickly.', refs: ['who_cbs2014']}, {key: 'when', label: 'When did it happen', type: 'date', vital: true, why: 'Births, deaths and illness are counted by date.', refs: ['who_cbs2014']}]
+        .concat((CM.EVENT_FIELDS[kind] || []).map((f) => Object.assign({}, f, {key: 'ev_' + f.key, vital: true, why: 'Helps the volunteer decide how soon to go.', refs: ['who_cbs2014']}))) : [])
+      .concat(T ? (T.name === undefined ? [{key: 'name', label: 'Name of the place (if it has one)', type: 'text', vital: true, why: 'So everyone uses the same name.', refs: ['who_gis']}] : []).concat(T.fields.map((f) => Object.assign({}, f, {key: 'fx_' + f.key, vital: false, required: false}))) : [])
+      .concat(T && T.checks.length ? [{key: 'checks', label: 'What is wrong (tick what you see)', type: 'multi', options: T.checks, vital: true, why: T.why, refs: T.refs}] : [])
+      .concat([{key: 'note', label: kind === 'family_change' ? 'Anything else' : 'Describe the problem', type: 'text', vital: true, why: 'Anything the volunteer should know.', refs: ['who_gis']}]);
+    const advice = {nb_bite: 'Wash the wound at once with soap and running water for 15 minutes, then go to the PHC today for the anti-rabies vaccine. Do not apply chilli, oil or turmeric.', nb_sick: 'If they have breathing difficulty, fits, are unconscious or very weak, call 108 now.', nb_death: 'If a woman died during pregnancy or within 6 weeks of delivery, or a baby died, the health team must review it.'}[kind];
+    form({title: K.icon + ' ' + (T && kind === 'new_place' ? 'Map: ' + T.label : K.label), sub: (K.event ? 'Goes to your volunteer, who will confirm it.' : 'Goes to your volunteer first' + (K.agency !== 'health' ? ', then to the ' + CM.AGENCIES[K.agency].label : '') + '.'), values: {}, list, autoGps: kind !== 'family_change',
+      top: (advice ? `<p class="alert high">${esc(advice)}${kind !== 'nb_death' ? ' <a class="btn small danger" href="tel:108">📞 108</a>' : ''}</p>` : '') + (kind === 'family_change' || ['nb_birth', 'nb_death', 'nb_pregnancy'].includes(kind) ? '' : photoField('rphoto', kind === 'nb_bite' ? 'Photo of the wound (optional, no face)' : kind === 'nb_sick' ? 'Photo (optional: rash or the problem only, no face)' : undefined)),
+      onSave: async (v) => {
+        const fields = {}, event = {};
+        for (const f of CM.EVENT_FIELDS[kind] || []) if (v['ev_' + f.key] != null && v['ev_' + f.key] !== '') event[f.key] = v['ev_' + f.key];
+        if (T) for (const f of T.fields) if (v['fx_' + f.key] != null && v['fx_' + f.key] !== '') fields[f.key] = v['fx_' + f.key];
+        await S.save('reports', Object.assign({familyId: u.familyId, kind, placeType: ptype || null, agency: K.agency, name: v.name || '', landmark: v.landmark || '', fields, checks: v.checks || [], note: v.note || '',
+          change: v.change || null, who: v.who || null, when: v.when || null, event: K.event ? event : undefined, urgent: !!K.urgent, photo, status: 'new', reportedOn: C.today(), date: C.today()}, gpsToPoint(v.gps)));
+        toast('Sent to your volunteer.'); doSync(false); go('#/mine');
+      }});
+    bindPhoto('rphoto', (p) => { photo = p; });
+  }
+  function requestScreen() {
+    const u = scope();
+    crumbs([['Home', '#/'], ['Ask for a service', '']]);
+    view.innerHTML = `<div class="card"><h1>🙋 Ask for a service</h1><p class="alert high">${esc(CM.EMERGENCY)} <a class="btn small danger" href="tel:108">📞 108</a></p>
+      <div class="field"><label>What do you need?</label><div class="list">${Object.entries(CM.REQUEST_KINDS).map(([k, x], i) => `<label class="item"><input type="radio" name="rk" value="${k}" ${i ? '' : 'checked'}><span class="grow"><b>${x.icon} ${esc(x.label)}</b><small>${esc(x.role)}</small></span></label>`).join('')}</div></div>
+      <div class="row"><div class="field grow"><label for="rqwho">For whom (name, age)</label><input id="rqwho"></div><div class="field grow"><label for="rqurg">How soon</label><select id="rqurg"><option>Today</option><option selected>This week</option><option>When possible</option></select></div></div>
+      <div class="row"><div class="field grow"><label for="rqph">Phone to call back</label><input id="rqph" type="tel" value="${esc(u.phone || '')}"></div><div class="field grow"><label for="rqwhen">Best time</label><input id="rqwhen" placeholder="after 5 pm"></div></div>
+      <div class="field"><label for="rqnote">Tell us more</label><textarea id="rqnote" rows="3"></textarea></div>
+      <div class="row"><button class="btn" id="rqsend" type="button">Send</button></div></div>`;
+    $('#rqsend').addEventListener('click', async () => {
+      const kind = ($('input[name=rk]:checked') || {}).value;
+      await S.save('requests', {familyId: u.familyId, kind, forWhom: $('#rqwho').value.trim(), urgency: $('#rqurg').value, phone: $('#rqph').value.trim(), when: $('#rqwhen').value.trim(), note: $('#rqnote').value.trim(), status: 'new', date: C.today()});
+      toast('Sent to your volunteer.'); doSync(false); go('#/mine');
+    });
+  }
+  async function shopsScreen() {
+    const u = scope();
+    crumbs([['Home', '#/'], ['Order groceries', '']]);
+    const draw = () => {
+      const pt = u.home || null;
+      const list = CM.shopsFor(pt, S.list('shopinfo'), S.list('shopgrade'), S.list('catalog'), C.hasPoint, C.distance);
+      view.innerHTML = `<div class="card"><h1>🛒 Shops near you</h1><p class="sub">${pt ? 'Distances from your home.' : 'Set your home location to see the nearest shops first.'} Orders go straight to the shop; pay the shop by cash or UPI when you get the goods.</p>
+        <div class="row"><button class="btn small ghost" id="sethome" type="button">📍 I am at home: save this location</button></div>
+        <div class="list">${list.map((x) => { const T = FD.SHOPS[x.info.kind] || {icon: '🏪', label: 'Shop'}; return `<a class="item" href="#/order/${x.info.shopId}"><span class="ic">${T.icon}</span><span class="grow"><b>${esc(x.info.name)}</b><small>${esc(T.label)}${x.info.hours ? ' · ' + esc(x.info.hours) : ''} · ${x.items} items in stock${x.delivers ? ' · delivers' : x.info.delivers ? ' · delivers nearby only' : ' · pickup'}</small></span>
+          <span class="end">${x.grade && x.grade.grade ? `<span class="pill ${x.grade.grade === 'A' ? 'ok' : x.grade.grade === 'B' ? '' : 'warn'}" title="${esc(x.grade.label)}">Grade ${x.grade.grade}</span><br>` : '<small class="sub">not checked yet</small><br>'}${x.d != null ? `<small>${esc(C.distanceText(x.d))}</small>` : ''}</span></a>`; }).join('') || '<p class="empty">No shops have joined yet. Tell your shop about CareGrid: it is free for them.</p>'}</div></div>`;
+      $('#sethome').addEventListener('click', async () => { const p = await hereNow(); if (!p) return toast('Location not available.'); u.home = {lat: p.lat, lon: p.lon}; saveSettings(); toast('Home location saved.'); draw(); });
+    };
+    draw();
+  }
+  function orderScreen(shopId) {
+    const u = scope(), info = S.list('shopinfo').find((s) => s.shopId === shopId), cat = S.list('catalog').find((c) => c.shopId === shopId);
+    if (!info) return notFound();
+    const items = ((cat && cat.items) || []).filter((i) => i.inStock !== false);
+    const T = FD.SHOPS[info.kind] || {icon: '🏪'};
+    crumbs([['Shops', '#/shops'], [info.name, '']]);
+    view.innerHTML = `<div class="card"><h1>${T.icon} ${esc(info.name)}</h1><p class="sub">${esc([info.landmark, info.hours, info.phone && '📞 ' + info.phone].filter(Boolean).join(' · '))}</p>
+      ${items.length ? `<table class="vtable"><tr><th>Item</th><th>Price</th><th>How many</th></tr>${items.map((i, n) => `<tr><td>${esc(i.name)}</td><td>₹${esc(i.price)} / ${esc(i.unit)}</td><td><input type="number" min="0" step="0.5" data-ol="${n}" style="width:6em" aria-label="${esc(i.name)}"></td></tr>`).join('')}</table>` : '<p class="empty">This shop has not put up its price list yet. Write what you need below.</p>'}
+      <div class="field"><label for="onote">Anything else you need, or a note for the shop</label><input id="onote"></div>
+      <p><b>Total: ₹<span id="otot">0</span></b> <small class="sub">(the shop confirms the final bill)</small></p>
+      <div class="row"><div class="field grow"><label for="odel">Pickup or delivery</label><select id="odel"><option value="pickup">I will pick it up</option>${info.delivers ? '<option value="delivery">Deliver to my home</option>' : ''}</select></div>
+      <div class="field grow"><label for="opay">Pay by</label><select id="opay"><option>Cash</option><option>UPI</option></select></div></div>
+      <div id="odto" hidden><div class="row"><div class="field grow"><label for="oname">Name</label><input id="oname" value="${esc(u.name || '')}"></div><div class="field grow"><label for="ophone">Phone</label><input id="ophone" type="tel" value="${esc(u.phone || '')}"></div></div>
+      <div class="field"><label for="oaddr">House / street / landmark</label><input id="oaddr" value="${esc(u.address || '')}"></div></div>
+      <div class="row"><button class="btn" id="osend" type="button">Send order</button></div></div>`;
+    const lines = () => $$('[data-ol]').map((i) => ({i: items[+i.dataset.ol], qty: +i.value || 0})).filter((x) => x.qty > 0).map((x) => ({key: x.i.key, food: x.i.food || null, name: x.i.name, unit: x.i.unit, qty: x.qty, price: +x.i.price || 0}));
+    view.addEventListener('input', () => { $('#otot').textContent = CM.orderTotal(lines()); });
+    $('#odel').addEventListener('change', () => { $('#odto').hidden = $('#odel').value !== 'delivery'; });
+    $('#osend').addEventListener('click', async () => {
+      const ls = lines(), note = $('#onote').value.trim();
+      if (!ls.length && !note) return toast('Choose what you need.');
+      const delivery = $('#odel').value;
+      const to = delivery === 'delivery' ? {name: $('#oname').value.trim(), phone: $('#ophone').value.trim(), address: $('#oaddr').value.trim()} : {name: u.name || '', phone: u.phone || ''};
+      if (delivery === 'delivery' && (!to.address || !to.phone)) return toast('Give the address and phone for delivery.');
+      if (delivery === 'delivery') { u.address = to.address; saveSettings(); }
+      await S.save('orders', {familyId: u.familyId, shopId, shopName: info.name, lines: ls, total: CM.orderTotal(ls), note, delivery, deliverTo: to, pay: $('#opay').value, status: 'placed', date: C.today(), placedAt: new Date().toISOString()});
+      toast('Order sent to ' + info.name + '.'); doSync(false); go('#/mine');
+    });
+  }
+  function mineScreen() {
+    const u = scope(), fid = u.familyId;
+    const by = (col) => S.list(col).filter((x) => x.familyId === fid).sort((a, b) => ((a.updatedAt || '') < (b.updatedAt || '') ? 1 : -1));
+    crumbs([['Home', '#/'], ['What we sent', '']]);
+    view.innerHTML = `${purchasePhotosCard(S.list('purchases').filter((x) => x.familyId === fid))}<div class="card"><div class="row sb"><h1>📨 What we sent</h1><button class="btn small ghost" id="msync" type="button">Sync to see updates</button></div>
+      <h2>🛒 Orders</h2><div class="list">${by('orders').slice(0, 20).map((o) => `<div class="item"><span class="grow"><b>${esc(o.shopName || 'Shop')} · ₹${o.billTotal != null ? o.billTotal : o.total}</b><small>${fmt(o.date)} · ${esc((o.lines || []).map((l) => l.name + ' ' + l.qty).join(', ') || o.note || '')}${o.shopNote ? ' · shop: ' + esc(o.shopNote) : ''}</small></span>
+        <span class="end">${statusPill(o.status)}${['placed', 'accepted'].includes(o.status) ? `<br><button class="btn small ghost" data-cancel="${o.id}">Cancel</button>` : ''}</span></div>`).join('') || '<p class="sub">None.</p>'}</div>
+      <h2>📍 Reports</h2><div class="list">${by('reports').slice(0, 30).map((r) => { const K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(r.change || K.label)}</b><small>${fmt(r.reportedOn)}${r.landmark ? ' · ' + esc(r.landmark) : ''}${r.checkedNote ? ' · volunteer: ' + esc(r.checkedNote) : ''}${r.reason ? ' · ' + esc(r.reason) : ''}${r.action && r.action.note ? ' · ' + esc((CM.AGENCIES[r.agency] || {}).label || '') + ': ' + esc(r.action.note) : ''}</small>${r.action && r.action.photo ? thumb(r.action.photo) : ''}</span><span class="end">${statusPill(r.status)}</span></div>`; }).join('') || '<p class="sub">None.</p>'}</div>
+      <h2>🙋 Requests</h2><div class="list">${by('requests').slice(0, 30).map((r) => { const K = CM.REQUEST_KINDS[r.kind] || CM.REQUEST_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(K.label)}</b><small>${fmt(r.date)}${r.forWhom ? ' · ' + esc(r.forWhom) : ''}${r.reply ? ' · ' + esc(r.reply) : ''}</small></span><span class="end">${r.status === 'accepted' ? '<span class="pill ok">' + esc((r.takenBy || 'A volunteer') + ' will help') + '</span>' : r.status === 'new' ? '<span class="pill warn">Sent to your volunteer</span>' : statusPill(r.status)}</span></div>`; }).join('') || '<p class="sub">None.</p>'}</div></div>`;
+    $('#msync').addEventListener('click', async () => { await doSync(true); route(); });
+    bindPurchasePhotos();
+    $$('[data-cancel]').forEach((b) => b.addEventListener('click', async () => { if (!confirm('Cancel this order?')) return; await S.save('orders', {id: b.dataset.cancel, status: 'cancelled', cancelledOn: C.today()}); doSync(false); route(); }));
+  }
+
+  /* ---------- shop phone ---------- */
+  function shopHome() {
+    const u = scope();
+    if (!u.shopId) {
+      view.innerHTML = `${joinCard()}<div class="card"><h1>🏪 CareGrid for shops</h1><ul class="sub">${SHOP_WHY.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${u.join ? '' : '<a class="btn" href="#/join">Join (free)</a>'}</div>`;
+      return;
+    }
+    const orders = S.list('orders').filter((o) => o.shopId === u.shopId), sales = S.list('purchases').filter((p) => p.placeId === u.shopId || p.shopId === u.shopId);
+    const sm = CM.salesSummary(sales, orders, C.today()), g = S.list('shopgrade').find((x) => x.shopId === u.shopId);
+    const newO = orders.filter((o) => o.status === 'placed').length, owed = CM.creditBook(S.list('credit').filter((c) => c.shopId === u.shopId)).owed;
+    view.innerHTML = `${joinCard()}<div class="card"><h1>🏪 ${esc(u.shopName || 'My shop')}</h1>
+      <div class="stats"><div class="stat"><b>₹${sm.today.value}</b><span>today (${sm.today.n} sales)</span></div><div class="stat"><b>₹${sm.month.value}</b><span>30 days · ${sm.month.upi} by UPI</span></div>
+      <div class="stat${newO ? ' warn' : ''}"><b>${newO}</b><span>new orders</span></div><div class="stat"><b>₹${owed}</b><span>credit given, not paid back</span></div>
+      <div class="stat"><b>${g && g.grade ? 'Grade ' + g.grade : '-'}</b><span>${esc(g ? g.label : 'Not checked yet')}</span></div></div>
+      <div class="tiles"><a class="tile" href="#/buy"><span>🧾</span><b>New sale</b><small>scan the family card, UPI QR</small></a>
+        <a class="tile" href="#/orders"><span>📥</span><b>Orders</b><small>${newO ? newO + ' new' : sm.orders.open + ' open'}</small></a>
+        <a class="tile" href="#/catalog"><span>📋</span><b>Price list and stock</b><small>families see this</small></a>
+        <a class="tile" href="#/credit"><span>📒</span><b>Credit book</b><small>only you see this</small></a>
+        <a class="tile" href="#/sales"><span>📊</span><b>Sales</b><small>totals and best sellers</small></a>
+        <a class="tile" href="#/poster"><span>🏅</span><b>Grade and poster</b><small>for your counter</small></a>
+        <a class="tile" href="#/shopinfo"><span>⚙</span><b>Shop details</b><small>hours, delivery, UPI</small></a></div></div>`;
+  }
+  function shopOrdersScreen() {
+    const u = scope();
+    crumbs([['Home', '#/'], ['Orders', '']]);
+    const os = S.list('orders').filter((o) => o.shopId === u.shopId).sort((a, b) => ((a.placedAt || '') < (b.placedAt || '') ? 1 : -1));
+    const open = os.filter((o) => ['placed', 'accepted', 'ready'].includes(o.status)), done = os.filter((o) => !open.includes(o)).slice(0, 20);
+    const btn = (o, to, label, cls) => (CM.canMove(o.status, to) ? `<button class="btn small ${cls || ''}" data-ord="${o.id}" data-to="${to}">${label}</button>` : '');
+    const row = (o) => `<div class="item"><span class="grow"><b>₹${o.billTotal != null ? o.billTotal : o.total} · ${o.delivery === 'delivery' ? '🛵 deliver' : '🏪 pickup'} · pay ${esc(o.pay || '')}</b>
+      <small>${esc((o.lines || []).map((l) => l.name + ' ' + l.qty + ' ' + l.unit).join(', '))}${o.note ? ' · “' + esc(o.note) + '”' : ''}</small>
+      <small>${esc([o.deliverTo && o.deliverTo.name, o.deliverTo && o.deliverTo.phone, o.deliverTo && o.deliverTo.address].filter(Boolean).join(' · '))} · ${fmt(o.date)}</small></span>
+      <span class="end">${statusPill(o.status)}<br>${btn(o, 'accepted', 'Accept')} ${btn(o, 'ready', 'Ready')} ${btn(o, 'delivered', 'Delivered & paid')} ${btn(o, 'declined', 'Cannot supply', 'ghost')}</span></div>`;
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>📥 Orders</h1><button class="btn small ghost" id="osync" type="button">Check for new orders</button></div><div class="list">${open.map(row).join('') || '<p class="sub">No open orders.</p>'}</div></div>
+      <div class="card"><h2>Earlier</h2><div class="list">${done.map(row).join('') || '<p class="sub">None.</p>'}</div></div>`;
+    $('#osync').addEventListener('click', async () => { await doSync(true); route(); });
+    $$('[data-ord]').forEach((b) => b.addEventListener('click', async () => {
+      const o = S.get('orders', b.dataset.ord), to = b.dataset.to, patch = {id: o.id, status: to};
+      if (to === 'accepted') patch.acceptedOn = C.today();
+      if (to === 'ready') patch.readyOn = C.today();
+      if (to === 'declined') { const r = await ask('Cannot supply', '', [{key: 'note', label: 'Tell the family why', value: 'Out of stock'}]); if (!r) return; patch.shopNote = r.note; }
+      if (to === 'delivered') {
+        const r = await ask('Delivered and paid', `<p class="sub">Order total ₹${o.total}. ${o.pay === 'UPI' && FD.upiLink(u.upi, u.shopName, o.total) ? 'Show the UPI QR from New sale if needed.' : ''}</p>`, [{key: 'bill', label: 'Final bill (₹)', type: 'number', value: String(o.total)}, {key: 'pay', label: 'Paid by', type: 'select', options: FD.PAY, value: o.pay}]);
+        if (!r) return;
+        Object.assign(patch, {deliveredOn: C.today(), billTotal: +r.bill || o.total});
+        await S.save('purchases', Object.assign(CM.orderToPurchase(Object.assign({}, o, {billTotal: +r.bill || o.total, pay: r.pay}), C.today()), {shopName: u.shopName}));
+      }
+      await S.save('orders', patch); doSync(false); toast('Updated.'); route();
+    }));
+  }
+  function catalogScreen() {
+    const u = scope(), id = 'cat_' + u.shopId, cur = S.get('catalog', id) || {items: []}, info = S.get('shopinfo', 'si_' + u.shopId) || {}, kind = info.kind || u.shopKind || 'grocery';
+    const myItems = FD.sellsOf(kind).concat(FD.FOODS.filter((f) => (cur.items || []).some((i) => i.food === f.id) && !FD.sellsOf(kind).includes(f)));
+    const have = new Map((cur.items || []).map((i) => [i.key, i]));
+    const custom = (cur.items || []).filter((i) => !i.food);
+    crumbs([['Home', '#/'], ['Price list', '']]);
+    view.innerHTML = `<div class="card"><h1>📋 ${FD.SHOPS[kind] && FD.SHOPS[kind].sells === 'ready' ? 'Menu and prices' : 'Price list and stock'}</h1><p class="sub">Tick what you sell and give the price; add your own items below. Untick "in stock" when it runs out. Families near you see this list and can order. If you have no time to keep it up, that is fine: families record what they buy themselves.</p>
+      <table class="vtable"><tr><th>Sell</th><th>Item</th><th>₹ per unit</th><th>In stock</th></tr>${myItems.map((f) => { const i = have.get(f.id); return `<tr><td><input type="checkbox" data-sell="${f.id}" ${i ? 'checked' : ''} aria-label="Sell ${esc(f.name)}"></td><td>${esc(f.name)} <small>(${esc(f.unit)})</small></td><td><input type="number" min="0" data-price="${f.id}" value="${i ? esc(i.price) : ''}" style="width:6em"></td><td><input type="checkbox" data-stock="${f.id}" ${!i || i.inStock !== false ? 'checked' : ''}></td></tr>`; }).join('')}</table>
+      <h2>Other items</h2><div id="cust">${custom.map((i) => `<div class="row" data-c><input value="${esc(i.name)}" placeholder="Item" class="grow"><input value="${esc(i.unit)}" placeholder="unit" style="width:5em"><input type="number" value="${esc(i.price)}" placeholder="₹" style="width:6em"><label class="opt"><input type="checkbox" ${i.inStock !== false ? 'checked' : ''}> in stock</label></div>`).join('')}</div>
+      <div class="row"><button class="btn small ghost" id="addc" type="button">+ Another item</button></div><div class="row"><button class="btn" id="csave" type="button">Save</button></div></div>`;
+    const blank = () => '<div class="row" data-c><input placeholder="Item" class="grow"><input placeholder="unit" style="width:5em" value="piece"><input type="number" placeholder="₹" style="width:6em"><label class="opt"><input type="checkbox" checked> in stock</label></div>';
+    $('#addc').addEventListener('click', () => $('#cust').insertAdjacentHTML('beforeend', blank()));
+    $$('[data-price]').forEach((i) => i.addEventListener('input', () => { if (i.value) $(`[data-sell="${i.dataset.price}"]`).checked = true; }));
+    $('#csave').addEventListener('click', async () => {
+      const items = myItems.filter((f) => $(`[data-sell="${f.id}"]`).checked).map((f) => ({key: f.id, food: f.id, name: f.name, unit: f.unit, price: +$(`[data-price="${f.id}"]`).value || 0, inStock: $(`[data-stock="${f.id}"]`).checked}));
+      $$('[data-c]').forEach((r, n) => { const x = $$('input', r); if (x[0].value.trim()) items.push({key: 'c' + n + '_' + x[0].value.trim().toLowerCase().replace(/\W+/g, '_').slice(0, 20), food: null, name: x[0].value.trim(), unit: x[1].value.trim() || 'piece', price: +x[2].value || 0, inStock: x[3].checked}); });
+      await S.save('catalog', {id, shopId: u.shopId, items, updatedOn: C.today()}); doSync(false); toast('Saved: ' + items.length + ' items.'); go('#/');
+    });
+  }
+  function creditScreen() {
+    const u = scope(), all = S.list('credit').filter((c) => c.shopId === u.shopId), book = CM.creditBook(all);
+    crumbs([['Home', '#/'], ['Credit book', '']]);
+    view.innerHTML = `<div class="card"><h1>📒 Credit book</h1><p class="sub">Only this shop sees it (it is backed up on the health team's server but never shown to the team). Total to collect: <b>₹${book.owed}</b>.</p>
+      <div class="row"><input id="cwho" placeholder="Customer name, or scan their family card" class="grow"><button class="btn small ghost" id="cscan" type="button">📷</button></div>
+      <div class="row"><input id="camt" type="number" min="0" placeholder="₹" style="width:7em"><button class="btn small" id="cgive" type="button">Gave on credit</button><button class="btn small ghost" id="cpaid" type="button">Paid back</button></div>
+      <video id="cam" playsinline muted hidden class="cam"></video><canvas id="cv" hidden></canvas>
+      <div class="list">${book.list.map((c) => `<details class="item"><summary class="row sb"><b>${esc(c.label)}</b><span class="pill ${c.balance > 0 ? 'warn' : 'ok'}">₹${c.balance}</span></summary>
+        <table class="vtable">${all.filter((e) => e.who === c.who).sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => `<tr><td>${fmt(e.date)}</td><td>${e.amount > 0 ? 'credit' : 'paid'}</td><td>₹${Math.abs(e.amount)}</td></tr>`).join('')}</table>
+        <button class="btn small ghost" data-cpick="${esc(c.who)}" data-clabel="${esc(c.label)}" type="button">Add for ${esc(c.label)}</button></details>`).join('') || '<p class="sub">Nothing yet.</p>'}</div></div>`;
+    let who = null, label = null;
+    $('#cscan').addEventListener('click', () => scanInto($('#cam'), $('#cv'), (t) => { const sc = ID.parseScan(t); if (sc.kind === 'family') { who = 'F:' + sc.id; label = 'Family card …' + sc.id.slice(-6); $('#cwho').value = label; } else toast('That is not a family card.'); }));
+    $('#cwho').addEventListener('input', () => { who = null; });
+    $$('[data-cpick]').forEach((b) => b.addEventListener('click', () => { who = b.dataset.cpick; label = b.dataset.clabel; $('#cwho').value = label; $('#camt').focus(); }));
+    const add = async (sign) => {
+      const amt = +$('#camt').value, name = $('#cwho').value.trim();
+      if (!(amt > 0) || !name) return toast('Give the customer and the amount.');
+      if (!who) { who = 'N:' + name.toLowerCase(); label = name; }
+      await S.save('credit', {shopId: u.shopId, who, label, amount: sign * amt, date: C.today()}); toast('Saved.'); route();
+    };
+    $('#cgive').addEventListener('click', () => add(1)); $('#cpaid').addEventListener('click', () => add(-1));
+  }
+  function salesScreen() {
+    const u = scope(), sales = S.list('purchases').filter((p) => p.placeId === u.shopId || p.shopId === u.shopId);
+    const sm = CM.salesSummary(sales, S.list('orders').filter((o) => o.shopId === u.shopId), C.today()), top = FD.shopSummary({id: u.shopId}, sales);
+    crumbs([['Home', '#/'], ['Sales', '']]);
+    const box = (t, x) => `<div class="stat"><b>₹${x.value}</b><span>${t}: ${x.n} sales · ${x.families} families · ${x.upi} UPI</span></div>`;
+    view.innerHTML = `<div class="card"><h1>📊 Sales</h1><div class="stats">${box('Today', sm.today)}${box('7 days', sm.week)}${box('30 days', sm.month)}<div class="stat"><b>${sm.orders.delivered30}</b><span>orders delivered in 30 days</span></div></div>
+      ${top.items.length ? `<h2>Best sellers (30 days)</h2><table class="vtable">${top.items.slice(0, 10).map((x) => `<tr><td>${esc(x.food.name)}</td><td>${Math.round(x.qty * 10) / 10} ${esc(x.food.unit)}</td></tr>`).join('')}</table>` : ''}
+      <h2>Recent</h2><table class="vtable">${sales.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 25).map((x) => `<tr><td>${fmt(x.date)}</td><td><small>${esc((x.items || []).map((it) => FD.food(it.food).name + ' ' + it.qty).join(', '))}</small></td><td>₹${x.total}</td><td>${esc(x.pay || '')}</td></tr>`).join('')}</table></div>`;
+  }
+  function posterScreen() {
+    const u = scope(), g = S.list('shopgrade').find((x) => x.shopId === u.shopId), link = FD.upiLink(u.upi, u.shopName);
+    crumbs([['Home', '#/'], ['Grade and poster', '']]);
+    view.innerHTML = `<div class="card noprint"><h1>🏅 Grade and poster</h1><p class="sub">${g && g.grade ? 'Checked by the health team on ' + fmt(g.inspected) + '.' : 'Not checked yet: ask your volunteer for a hygiene check.'}</p>
+      ${g && g.problems && g.problems.length ? `<p class="sub"><b>To reach grade A, fix:</b> ${esc(g.problems.join('; '))}. Then ask for a re-check.</p>` : ''}<div class="row"><button class="btn" onclick="window.print()" type="button">🖨 Print the poster</button></div></div>
+      <div class="card poster"><h1>${esc(u.shopName || 'Our shop')}</h1>${g && g.grade ? `<p class="grade g${g.grade}">Hygiene grade ${g.grade}</p><p>${esc(g.label)} · ${fmt(g.inspected)}</p>` : ''}
+      <p><b>Order from us on CareGrid</b> · ask your health volunteer for a family card</p>${link ? `<div class="qr">${qrSvg(link)}</div><p>Pay by UPI: ${esc(u.upi)}</p>` : ''}</div>`;
+  }
+  function shopInfoScreen() {
+    const u = scope(), id = 'si_' + u.shopId, s = S.get('shopinfo', id) || {name: u.shopName, kind: u.shopKind || 'grocery', upi: u.upi};
+    let pt = C.hasPoint(s) ? {lat: s.lat, lon: s.lon} : null;
+    crumbs([['Home', '#/'], ['Shop details', '']]);
+    view.innerHTML = `<div class="card"><h1>⚙ Shop details</h1><p class="sub">Families see these.</p>
+      <div class="field"><label for="siname">Shop name</label><input id="siname" value="${esc(s.name || '')}"></div>
+      <div class="row"><div class="field grow"><label for="sihours">Open hours</label><input id="sihours" value="${esc(s.hours || '')}"></div><div class="field grow"><label for="siphone">Phone for orders</label><input id="siphone" type="tel" value="${esc(s.phone || u.phone || '')}"></div></div>
+      <div class="row"><label class="opt"><input type="checkbox" id="sidel" ${s.delivers ? 'checked' : ''}> We deliver</label><div class="field grow"><label for="sirad">Up to (metres)</label><input id="sirad" type="number" value="${esc(s.radiusM || 1000)}"></div></div>
+      <div class="row"><div class="field grow"><label for="siupi">UPI ID</label><input id="siupi" value="${esc(s.upi || u.upi || '')}"></div><div class="field grow"><label for="siland">Landmark</label><input id="siland" value="${esc(s.landmark || '')}"></div></div>
+      <div class="row"><button class="btn small ghost" id="sigps" type="button">📍 Update location (stand at the shop)</button><span class="sub" id="sigpst">${pt ? 'Location saved' : 'No location yet'}</span></div>
+      <label class="opt"><input type="checkbox" id="siact" ${s.active === false ? '' : 'checked'}> Taking orders now</label>
+      <div class="row"><button class="btn" id="sisave" type="button">Save</button></div></div>`;
+    $('#sigps').addEventListener('click', async () => { pt = await hereNow(); $('#sigpst').textContent = pt ? 'Saved (±' + pt.acc + ' m)' : 'Location not available'; });
+    $('#sisave').addEventListener('click', async () => {
+      const upi = $('#siupi').value.trim();
+      if (upi && !FD.UPI_RE.test(upi)) return toast('The UPI ID should look like name@bank.');
+      await S.save('shopinfo', Object.assign({id, shopId: u.shopId, kind: s.kind, name: $('#siname').value.trim(), hours: $('#sihours').value.trim(), phone: $('#siphone').value.trim(), delivers: $('#sidel').checked, radiusM: +$('#sirad').value || null, upi, landmark: $('#siland').value.trim(), active: $('#siact').checked}, pt ? {lat: pt.lat, lon: pt.lon} : {}));
+      Object.assign(u, {shopName: $('#siname').value.trim(), upi}); saveSettings(); doSync(false); toast('Saved.'); go('#/');
+    });
+  }
+
+  /* ---------- department phone (municipal / panchayat, veterinary, water supply) ---------- */
+  function agencyHome() {
+    const u = scope(), A = CM.AGENCIES[u.agency];
+    if (!A) { view.innerHTML = `${joinCard()}<div class="card"><h1>🏛 Department</h1><p class="sub">Connect this phone to see the problems the health team sends to your department.</p>${u.join ? '' : '<a class="btn" href="#/join">Connect</a>'}</div>`; return; }
+    const qs = CM.agencyQueue(S.list('reports'), u.agency, C.today());
+    const open = qs.filter((x) => x.report.status !== 'done'), od = open.filter((x) => x.overdue).length;
+    const fixed = qs.filter((x) => x.report.status === 'done' && (x.report.doneOn || '') >= C.addDays(C.today(), -30)).length;
+    view.innerHTML = `${joinCard()}<div class="card"><div class="row sb"><h1>${A.icon} ${esc(A.label)}</h1><button class="btn small ghost" id="asy" type="button">Check for new</button></div>
+      <div class="stats"><div class="stat"><b>${open.length}</b><span>to do</span></div><div class="stat${od ? ' warn' : ''}"><b>${od}</b><span>overdue</span></div><div class="stat"><b>${fixed}</b><span>fixed in 30 days</span></div></div>
+      <p class="sub">Problems reported by families, checked by the health team. Fix, then mark fixed with a photo; the volunteer confirms.</p>
+      <div class="list">${qs.slice(0, 60).map((x) => { const r = x.report, T = Q.PLACE_TYPES[r.placeType]; return `<div class="item"><span class="ic">${x.kind.icon}</span><span class="grow"><b>${esc(x.kind.label)}${r.name ? ' · ' + esc(r.name) : ''}</b>
+        <small>${esc(r.landmark || '')}${T ? ' · ' + esc(T.label) : ''} · reported ${fmt(r.reportedOn)} · ${x.open} days${x.overdue ? ' <span class="pill red">overdue</span>' : ''}</small>
+        <small>${esc([(r.checks || []).join('; '), r.note, r.checkedNote && 'health team: ' + r.checkedNote].filter(Boolean).join(' · '))}</small>${thumb(r.photo)}${r.action && r.action.photo ? thumb(r.action.photo) : ''}</span>
+        <span class="end">${statusPill(r.status)}<br>${geoLink(r)}${r.status === 'accepted' ? ` <button class="btn small ghost" data-start="${r.id}">Work started</button>` : ''}${r.status !== 'done' ? ` <a class="btn small" href="#/fix/${r.id}">Mark fixed</a>` : ''}</span></div>`; }).join('') || '<p class="empty">Nothing for your department now.</p>'}</div></div>`;
+    $('#asy').addEventListener('click', async () => { await doSync(true); route(); });
+    $$('[data-start]').forEach((b) => b.addEventListener('click', async () => { await S.save('reports', {id: b.dataset.start, status: 'in_progress', action: {note: 'Work started', on: C.today(), by: u.name || ''}}); doSync(false); route(); }));
+  }
+  function fixScreen(id) {
+    const u = scope(), r = S.get('reports', id);
+    if (!r) return notFound();
+    const K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other;
+    let photo = null;
+    crumbs([['Home', '#/'], ['Mark fixed', '']]);
+    view.innerHTML = `<div class="card"><h1>${K.icon} Mark fixed: ${esc(K.label)}</h1><p class="sub">${esc(r.landmark || '')} · reported ${fmt(r.reportedOn)}</p>${thumb(r.photo)}
+      ${photoField('fxph', 'Photo after the work (no faces)')}<div class="field"><label for="fxnote">What was done</label><input id="fxnote" placeholder="e.g. drain cleared, 3 tyres removed, garbage lifted"></div>
+      <div class="row"><button class="btn" id="fxsave" type="button">Save as fixed</button></div></div>`;
+    bindPhoto('fxph', (p) => { photo = p; });
+    $('#fxsave').addEventListener('click', async () => {
+      if (!photo) return toast('Add a photo after the work: the volunteer confirms from it.');
+      await S.save('reports', {id, status: 'done', doneOn: C.today(), action: {note: $('#fxnote').value.trim(), photo, on: C.today(), by: u.name || ''}}); doSync(false); toast('Saved. The volunteer will confirm.'); go('#/');
+    });
+  }
+
+  /* ---------- team inbox: volunteers check what families, shops and departments sent ---------- */
+  function inboxCount() { return CM.inbox({reports: S.list('reports'), requests: S.list('requests'), joins: S.list('joins')}).total + consultTodo().length + S.list('rewards').filter((x) => x.status === 'asked' && !x.deleted).length; }
+  function inboxScreen() {
+    crumbs([['Home', '#/'], ['Inbox', '']]);
+    const ib = CM.inbox({reports: S.list('reports'), requests: S.list('requests'), joins: S.list('joins')});
+    const fam = (fid) => { const f = S.get('families', fid); return f ? `<a href="#/house/${f.houseId}">family of ${esc(f.head)}</a>` : 'family card …' + esc(String(fid || '').slice(-6)); };
+    const joinRow = (j) => {
+      if (j.mode === 'family') {
+        const f = S.get('families', j.familyId), ph = String(j.phone).replace(/\D/g, '').slice(-10);
+        const match = f && S.list('people', {familyId: f.id}).some((p) => String(p.phone || '').replace(/\D/g, '').slice(-10) === ph);
+        return `<div class="item"><span class="ic">🏠</span><span class="grow"><b>${esc(j.name)} · ${esc(j.phone)}</b><small>${f ? 'Card of ' + fam(f.id) : '<b>Card not found on this phone</b>'} · ${match ? '<span class="pill ok">phone matches a member</span>' : '<span class="pill warn">phone not on the family record: call to confirm</span>'}</small></span>
+          <span class="end">${f ? `<button class="btn small" data-jok="${j.id}">Approve</button>` : ''} <button class="btn small ghost" data-jno="${j.id}">Reject</button></span></div>`;
+      }
+      if (j.mode === 'shop') {
+        const s = j.shop || {}, near = C.hasPoint(s) ? LK.nearbyPlaces(s, S.list('places'), {types: [s.kind], limit: 3}).filter((x) => x.d != null && x.d < 60) : [];
+        return `<div class="item"><span class="ic">${(FD.SHOPS[s.kind] || {}).icon || '🏪'}</span><span class="grow"><b>${esc(s.name)} · ${esc(j.name)} · ${esc(j.phone)}</b><small>${esc([(FD.SHOPS[s.kind] || {}).label, s.landmark, s.hours, s.delivers && 'delivers', s.upi, s.fssai && 'FSSAI ' + s.fssai].filter(Boolean).join(' · '))}</small>${thumb(s.photo)}
+          ${near.length ? `<small>Already mapped nearby: ${near.map((x) => `<button class="btn small ghost" data-jsame="${j.id}" data-place="${x.place.id}">Same as ${esc(x.place.name)} (${x.d} m)</button>`).join(' ')}</small>` : ''}</span>
+          <span class="end"><button class="btn small" data-jshop="${j.id}">Approve and check the shop</button> <button class="btn small ghost" data-jno="${j.id}">Reject</button></span></div>`;
+      }
+      if (j.mode === 'clinic') {
+        const fs2 = S.list('facilities').filter((f) => !f.deleted), guess = fs2.find((f) => String(f.name).toLowerCase().includes(String(j.facilityName || '').toLowerCase().split(' ')[0]));
+        return `<div class="item"><span class="ic">🩺</span><span class="grow"><b>${esc(j.name)} · ${esc(j.post || '')} · ${esc(j.phone)}</b><small>Says: ${esc(j.facilityName || '')}${j.regNo ? ' · Reg. ' + esc(j.regNo) : ''}${j.note ? ' · “' + esc(j.note) + '”' : ''}</small><small>Call the facility to confirm before approving.</small>
+          <select data-jfac="${j.id}">${fs2.map((f) => `<option value="${f.id}" ${guess && guess.id === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></span>
+          <span class="end"><button class="btn small" data-jclin="${j.id}">Approve for this facility</button> <button class="btn small ghost" data-jno="${j.id}">Reject</button></span></div>`;
+      }
+      return `<div class="item"><span class="ic">🏛</span><span class="grow"><b>${esc(j.name)} · ${esc(j.phone)}</b><small>${esc((CM.AGENCIES[j.agency] || {}).label || '')} · ${esc(j.post || '')}</small></span><span class="end"><button class="btn small" data-jok="${j.id}">Approve</button> <button class="btn small ghost" data-jno="${j.id}">Reject</button></span></div>`;
+    };
+    const repRow = (r) => {
+      const K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other, T = Q.PLACE_TYPES[r.placeType];
+      const near = T && C.hasPoint(r) ? LK.nearbyPlaces(r, S.list('places'), {types: [r.placeType], limit: 2}).filter((x) => x.d != null && x.d < 50) : [];
+      return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(r.change ? r.change + (r.who ? ': ' + r.who : '') : K.label)}${T && r.kind === 'new_place' ? ' · ' + esc(T.label) : ''}${r.name ? ' · ' + esc(r.name) : ''}</b>
+        <small>${fmt(r.reportedOn)} · ${fam(r.familyId)}${r.landmark ? ' · ' + esc(r.landmark) : ''}${C.hasPoint(r) ? '' : ' · no location'}</small>
+        <small>${esc([(r.checks || []).join('; '), K.event && r.who && 'who: ' + r.who, K.event && r.when && 'on ' + fmt(r.when), r.event && Object.entries(r.event).map(([k, v]) => (Array.isArray(v) ? v.join(', ') : v)).join('; '), r.note && '“' + r.note + '”'].filter(Boolean).join(' · '))}</small>${r.urgent ? '<small><span class="pill red">visit within a day</span></small>' : ''}
+        ${r.ai ? `<small>🤖 AI sees: ${esc((r.ai.seen || []).join(', ') || r.ai.note || '-')}${r.ai.kind && r.ai.kind !== r.kind ? ' (looks like: ' + esc((CM.REPORT_KINDS[r.ai.kind] || {}).label || r.ai.kind) + ')' : ''}</small>` : ''}${thumb(r.photo)}
+        ${near.length ? `<small>Already mapped ${near[0].d} m away: ${esc(near[0].place.name || T.label)}</small>` : ''}</span>
+        <span class="end">${geoLink(r)} <button class="btn small" data-racc="${r.id}" ${near.length ? `data-place="${near[0].place.id}"` : ''}>${r.kind === 'family_change' ? 'Accept (update at visit)' : 'Accept'}</button> <button class="btn small ghost" data-rno="${r.id}">Reject</button></span></div>`;
+    };
+    const fixRow = (r) => { const K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(K.label)} · fixed by ${esc((CM.AGENCIES[r.agency] || {}).label || '')}</b><small>${esc(r.landmark || '')} · ${fmt(r.doneOn)} · ${esc((r.action || {}).note || '')}</small>${thumb(r.photo)}${thumb((r.action || {}).photo)}</span>
+      <span class="end"><button class="btn small" data-fok="${r.id}">Confirm fixed</button> <button class="btn small ghost" data-fno="${r.id}">Not fixed</button></span></div>`; };
+    const reqRow = (r) => { const K = CM.REQUEST_KINDS[r.kind] || CM.REQUEST_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(K.label)}${r.forWhom ? ' · ' + esc(r.forWhom) : ''}</b><small>${fmt(r.date)} · ${esc(r.urgency || '')} · ${fam(r.familyId)}${r.phone ? ' · 📞 ' + esc(r.phone) : ''}${r.when ? ' · ' + esc(r.when) : ''}</small><small>${esc(r.note || '')}</small></span>
+      <span class="end">${r.urgency === 'Today' ? '<span class="pill red">today</span><br>' : ''}${r.status === 'new' ? `<button class="btn small" data-qok="${r.id}">I will do it</button>` : `<span class="pill">${esc(r.takenBy || 'taken')}</span> <button class="btn small" data-qdone="${r.id}">Done</button>`} <button class="btn small ghost" data-qno="${r.id}">Cannot</button></span></div>`; };
+    const reqs = ib.requests.sort((a, b) => (a.urgency === 'Today' ? 0 : 1) - (b.urgency === 'Today' ? 0 : 1) || (a.date < b.date ? -1 : 1));
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>📥 Inbox</h1><button class="btn small ghost" id="isync" type="button">Sync</button></div><p class="sub">What families, shops and departments sent. Check each before it counts; grocery orders go straight to shops and are not here.</p></div>
+      <div class="card"><h2>🙋 Service requests (${reqs.length})</h2><div class="list">${reqs.map(reqRow).join('') || '<p class="sub">None.</p>'}</div></div>
+      <div class="card"><h2>📍 Reports to check (${ib.reports.length})</h2><div class="list">${ib.reports.map(repRow).join('') || '<p class="sub">None.</p>'}</div></div>
+      <div class="card"><h2>✅ Fixed by departments: confirm (${ib.fixed.length})</h2><div class="list">${ib.fixed.map(fixRow).join('') || '<p class="sub">None.</p>'}</div></div>
+      ${(() => { const cs = consultTodo(); return `<div class="card"><h2>🩺 From doctors and ANMs (${cs.length})</h2><div class="list">${cs.map((c) => `<a class="item" href="#/consult/${c.id}"><span class="ic">🩺</span><span class="grow"><b>${esc((c.patient || {}).name || '')} · ${esc(c.facilityName || '')}</b><small>${c.direction === 'facility-to-field' ? 'Please visit: ' + esc((c.followUp || {}).what || c.reason || '') : c.advice ? 'Advice: ' + esc(c.advice.slice(0, 100)) : 'New message'}${c.followUp && c.followUp.date && !c.followUp.done ? ' · follow-up ' + fmt(c.followUp.date) : ''}</small></span><span class="end">${consultPill(c)}</span></a>`).join('') || '<p class="sub">None.</p>'}</div></div>`; })()}
+      ${(() => { const gs = S.list('rewards').filter((x) => x.status === 'asked' && !x.deleted); return `<div class="card"><h2>🎁 Gifts to hand over (${gs.length})</h2><div class="list">${gs.map((x) => { const st = x.familyId ? EN.standing(EN.familyEvents(familyData(x.familyId)), 'family', gifts(), []) : EN.standing(EN.shopEvents(shopData(x.shopId)), 'shop', gifts(), []); const ok = st.level.n >= x.level;
+        return `<div class="item"><span class="ic">🎁</span><span class="grow"><b>${esc(x.gift || '')}</b><small>Level ${x.level} · ${x.familyId ? fam(x.familyId) : esc(x.name || 'shop')} · asked ${fmt(x.askedOn)}</small><small>${ok ? `<span class="pill ok">checked: ${st.total} points on this phone</span>` : `<span class="pill warn">only ${st.total} points here: sync first, or check</span>`}</small></span><span class="end"><button class="btn small" data-gift="${x.id}">Given</button></span></div>`; }).join('') || '<p class="sub">None.</p>'}</div></div>`; })()}
+      <div class="card"><h2>📱 Phones asking to join (${ib.joins.length})</h2><div class="list">${ib.joins.map(joinRow).join('') || '<p class="sub">None.</p>'}</div></div>`;
+    $('#isync').addEventListener('click', async () => { await doSync(true); route(); });
+    const saved = (m) => { toast(m); doSync(false); route(); };
+    $$('[data-jok]').forEach((b) => b.addEventListener('click', async () => { await S.save('joins', {id: b.dataset.jok, status: 'approved', approvedBy: (me() || {}).name || '', approvedOn: C.today()}); saved('Approved: the phone connects at its next check (after you sync).'); }));
+    $$('[data-jno]').forEach((b) => b.addEventListener('click', async () => { const r = await ask('Reject', '', [{key: 'reason', label: 'Reason (shown on their phone)', value: 'Could not confirm'}]); if (!r) return; await S.save('joins', {id: b.dataset.jno, status: 'rejected', reason: r.reason}); saved('Rejected.'); }));
+    const approveShop = async (j, placeId) => {
+      const s = j.shop || {};
+      let pl = placeId && S.get('places', placeId);
+      if (!pl) {
+        const g = nearestGrid(s); if (!g) return toast('Make a grid first.');
+        pl = await S.save('places', {gridId: g.id, type: s.kind, name: s.name, lat: s.lat || null, lon: s.lon || null, fields: {upiId: s.upi || ''}, checks: [], status: 'open', fromJoin: j.id});
+      }
+      await S.save('shopinfo', {id: 'si_' + pl.id, shopId: pl.id, kind: s.kind, name: s.name, owner: s.owner, phone: j.phone, landmark: s.landmark, hours: s.hours, delivers: !!s.delivers, radiusM: 1000, upi: s.upi, lat: s.lat || pl.lat || null, lon: s.lon || pl.lon || null, active: true});
+      await S.save('joins', {id: j.id, status: 'approved', shopId: pl.id, approvedBy: (me() || {}).name || '', approvedOn: C.today()});
+      doSync(false); toast('Approved. Now check the shop: the grade is shown to families.'); go('#/edit/place/' + pl.id);
+    };
+    $$('[data-jshop]').forEach((b) => b.addEventListener('click', () => approveShop(S.get('joins', b.dataset.jshop))));
+    $$('[data-jclin]').forEach((b) => b.addEventListener('click', async () => { const f = S.get('facilities', $(`[data-jfac="${b.dataset.jclin}"]`).value); if (!f) return toast('Add the facility first (Home → Health facilities).'); await S.save('joins', {id: b.dataset.jclin, status: 'approved', facilityId: f.id, facilityName: f.name, approvedBy: (me() || {}).name || '', approvedOn: C.today()}); saved('Approved for ' + f.name + ': the phone connects after you sync.'); }));
+    $$('[data-gift]').forEach((b) => b.addEventListener('click', async () => { await S.save('rewards', {id: b.dataset.gift, status: 'given', givenOn: C.today(), givenBy: (me() || {}).name || ''}); saved('Recorded as given.'); }));
+    $$('[data-jsame]').forEach((b) => b.addEventListener('click', () => approveShop(S.get('joins', b.dataset.jsame), b.dataset.place)));
+    $$('[data-racc]').forEach((b) => b.addEventListener('click', async () => {
+      const r = S.get('reports', b.dataset.racc), K = CM.REPORT_KINDS[r.kind] || CM.REPORT_KINDS.other;
+      const x = await ask('Accept this report', b.dataset.place ? '<p class="sub">It will be joined to the place already mapped there.</p>' : '', [{key: 'agency', label: 'Send to', type: 'select', options: Object.entries(CM.AGENCIES).map(([k, a]) => [k, a.label]), value: K.agency}, {key: 'note', label: 'Note for them (optional)'}]);
+      if (!x) return;
+      let placeId = b.dataset.place || null;
+      if (!placeId && r.placeType && Q.PLACE_TYPES[r.placeType] && C.hasPoint(r)) {
+        const g = nearestGrid(r);
+        if (g) placeId = (await S.save('places', {gridId: g.id, type: r.placeType, name: r.name || r.landmark || (Q.PLACE_TYPES[r.placeType].label + ' (reported)'), lat: r.lat, lon: r.lon, fields: r.fields || {}, checks: r.checks || [], status: 'open', inspected: r.reportedOn, fromReport: r.id})).id;
+      }
+      await S.save('reports', {id: r.id, status: 'accepted', agency: x.agency, checkedNote: x.note, acceptedOn: C.today(), acceptedBy: settings.staffId, placeId, gridId: placeId ? S.get('places', placeId).gridId : r.gridId || null});
+      saved(placeId ? 'Accepted and on the map.' : 'Accepted.');
+    }));
+    $$('[data-rno]').forEach((b) => b.addEventListener('click', async () => { const x = await ask('Reject the report', '', [{key: 'reason', label: 'Reason (the family sees it)', value: 'Already fixed / could not find it'}]); if (!x) return; await S.save('reports', {id: b.dataset.rno, status: 'rejected', reason: x.reason}); saved('Rejected.'); }));
+    $$('[data-fok]').forEach((b) => b.addEventListener('click', async () => {
+      const r = S.get('reports', b.dataset.fok);
+      await S.save('reports', {id: r.id, status: 'closed', closedOn: C.today()});
+      if (r.placeId && S.get('places', r.placeId) && ['breeding', 'waste'].includes(r.placeType)) await S.save('places', {id: r.placeId, status: 'closed', closedOn: C.today(), closeNote: 'Fixed by ' + ((CM.AGENCIES[r.agency] || {}).label || '') + ': ' + ((r.action || {}).note || '')});
+      saved('Confirmed. The family sees it as fixed.');
+    }));
+    $$('[data-fno]').forEach((b) => b.addEventListener('click', async () => { const x = await ask('Not fixed', '', [{key: 'note', label: 'What is still wrong'}]); if (!x) return; await S.save('reports', {id: b.dataset.fno, status: 'accepted', checkedNote: x.note, doneOn: null}); saved('Sent back to the department.'); }));
+    $$('[data-qok]').forEach((b) => b.addEventListener('click', async () => { await S.save('requests', {id: b.dataset.qok, status: 'accepted', takenBy: (me() || {}).name || '', takenById: settings.staffId, takenOn: C.today()}); saved('It is yours. The family sees it is being handled.'); }));
+    $$('[data-qdone]').forEach((b) => b.addEventListener('click', async () => { const x = await ask('Done', '', [{key: 'reply', label: 'Note for the family (optional)'}]); if (!x) return; await S.save('requests', {id: b.dataset.qdone, status: 'done', reply: x.reply, doneOn: C.today()}); saved('Done.'); }));
+    $$('[data-qno]').forEach((b) => b.addEventListener('click', async () => { const x = await ask('Cannot do it', '', [{key: 'reply', label: 'Tell the family why / where to go'}]); if (!x) return; await S.save('requests', {id: b.dataset.qno, status: 'rejected', reply: x.reply}); saved('Saved.'); }));
+  }
+
+  /* =====================================================================
+     Reminders (Dawai Dost way), points, levels and gifts (engage.js), and consultations between field workers and
+     doctors / ANMs / CHOs at the sub-centre, PHC or hospital (community.js).
+     ===================================================================== */
+  const NOTES = (() => { try { const Cap = window.Capacitor; return Cap && Cap.isNativePlatform && Cap.isNativePlatform() ? ((Cap.Plugins && Cap.Plugins.LocalNotifications) || (Cap.registerPlugin && Cap.registerPlugin('LocalNotifications'))) : null; } catch (e) { return null; } })();
+  /** Reminders that belong on this phone. */
+  function myReminders() {
+    const m = useMode(), u = scope(), on = C.today();
+    if (m === 'family') {
+      const list = S.list('reminders').filter((r) => r.familyId === u.familyId && !r.deleted);
+      if (u.autoStock !== false) list.push({id: 'auto_stock', kind: 'stock', title: 'Stock check before the next big purchase', repeat: 'weekly', weekday: 0, times: ['10:00'], auto: true});
+      if (u.autoMeal) list.push({id: 'auto_meal', kind: 'meal', title: 'Photo of today\'s lunch (food only)', repeat: 'daily', times: ['13:30'], auto: true});
+      return list;
+    }
+    if (m === 'team' && settings.staffId) {
+      const mine = new Set(S.list('grids').filter((g) => g.staffId === settings.staffId).map((g) => g.id));
+      const fu = S.list('consults').filter((c) => c.followUp && c.followUp.date && !c.followUp.done && !c.deleted && (!c.gridId || mine.has(c.gridId)) && c.followUp.date >= C.addDays(on, -30))
+        .map((c) => ({id: 'fu_' + c.id, kind: 'appointment', title: 'Doctor\'s follow-up: ' + (c.followUp.what || 'visit'), who: (c.patient || {}).name || '', repeat: 'once', date: c.followUp.date < on ? on : c.followUp.date, times: ['09:00'], link: '#/consult/' + c.id}));
+      return fu.concat(S.list('reminders').filter((r) => r.staffId === settings.staffId && !r.deleted));
+    }
+    return [];
+  }
+  let remTimer = null;
+  const notified = new Set();
+  async function scheduleReminders() {
+    const list = myReminders();
+    if (NOTES) {
+      try {
+        const perm = await NOTES.checkPermissions();
+        if (perm.display !== 'granted' && (await NOTES.requestPermissions()).display !== 'granted') return;
+        try { await NOTES.createChannel({id: 'care', name: 'CareGrid reminders', importance: 5, visibility: 1, vibration: true}); } catch (e) { /* older Android */ }
+        const pend = await NOTES.getPending();
+        if (pend.notifications && pend.notifications.length) await NOTES.cancel({notifications: pend.notifications.map((n) => ({id: n.id}))});
+        const ns = EN.notifications(list, new Date()).map((n) => Object.assign(n, {channelId: 'care', schedule: Object.assign({}, n.schedule, n.schedule.at ? {at: new Date(n.schedule.at)} : {}, {allowWhileIdle: true})}));
+        if (ns.length) await NOTES.schedule({notifications: ns});
+      } catch (e) { console.warn('reminders', e); }
+      return;
+    }
+    // browser: check every minute while the app is open
+    if (remTimer) return;
+    remTimer = setInterval(() => {
+      const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), on = C.today();
+      for (const x of EN.today(myReminders(), on)) {
+        const key = x.r.id + on + x.time;
+        if (x.done || x.time !== hm || notified.has(key)) continue;
+        notified.add(key);
+        const K = EN.REMINDER_KINDS[x.r.kind] || EN.REMINDER_KINDS.other, title = K.icon + ' ' + (x.r.title || K.label) + (x.r.who ? ' · ' + x.r.who : '');
+        toast(title);
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, {body: x.r.note || ''}); } catch (e) { /* ignore */ }
+      }
+    }, 30e3);
+  }
+  function remindersTodayCard() {
+    const t = EN.today(myReminders(), C.today());
+    if (!t.length) return '';
+    return `<div class="card"><div class="row sb"><h2>⏰ Today</h2><a class="btn small ghost" href="#/reminders">All reminders</a></div><div class="list">${t.map((x) => { const K = EN.REMINDER_KINDS[x.r.kind] || EN.REMINDER_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(x.time)} · ${esc(x.r.title || K.label)}</b><small>${esc([x.r.who, x.r.food && x.r.food + ' food', x.r.note].filter(Boolean).join(' · '))}</small></span>
+      <span class="end">${x.r.link ? `<a class="btn small" href="${x.r.link}">Open</a>` : x.r.auto ? `<a class="btn small ghost" href="${x.r.kind === 'stock' ? '#/pantry/' + esc(scope().familyId) : '#/meal/' + esc(scope().familyId)}">Do it</a>` : `<button class="btn small ${x.done ? '' : 'ghost'}" data-tick="${x.r.id}" data-time="${x.time}">${x.done ? '✓ Done' : x.r.kind === 'medicine' ? 'Taken' : 'Done'}</button>`}</span></div>`; }).join('')}</div></div>`;
+  }
+  function bindTicks() {
+    $$('[data-tick]').forEach((b) => b.addEventListener('click', async () => { const r = S.get('reminders', b.dataset.tick); await S.save('reminders', {id: r.id, log: EN.tick(r, C.today(), b.dataset.time)}); route(); }));
+  }
+  function remindersScreen() {
+    const m = useMode(), u = scope(), fam = m === 'team' && q('family') ? S.get('families', q('family')) : null;
+    const fid = m === 'family' ? u.familyId : fam ? fam.id : null;
+    crumbs(fam ? [['House', '#/house/' + fam.houseId], ['Reminders for the family of ' + fam.head, '']] : [['Home', '#/'], ['Reminders', '']]);
+    const list = (fid ? S.list('reminders').filter((r) => r.familyId === fid) : S.list('reminders').filter((r) => r.staffId === settings.staffId)).filter((r) => !r.deleted);
+    const members = fam ? S.list('people', {familyId: fam.id}).filter((p) => F.isActive(p)) : [];
+    view.innerHTML = `${m === 'family' || !fam ? remindersTodayCard() : ''}<div class="card"><h1>⏰ Reminders${fam ? ': family of ' + esc(fam.head) : ''}</h1>
+      <p class="sub">${m === 'family' ? 'Medicine times, visits, vaccine dates, tests and refills. The phone rings at the time even when the app is closed (allow notifications).' : fam ? 'Reminders you add here appear on the family\'s phone (if they use CareGrid) at the set times.' : 'Your own reminders. Doctors\' follow-ups are added for you automatically.'}</p>
+      <div class="list">${list.map((r) => { const K = EN.REMINDER_KINDS[r.kind] || EN.REMINDER_KINDS.other; return `<div class="item"><span class="ic">${K.icon}</span><span class="grow"><b>${esc(r.title || K.label)}${r.who ? ' · ' + esc(r.who) : ''}</b><small>${esc((r.times || []).join(', '))} · ${r.repeat === 'once' ? fmt(r.date) : r.repeat === 'weekly' ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][+r.weekday || 0] : 'every day'}${r.until ? ' until ' + fmt(r.until) : ''}${r.food ? ' · ' + esc(r.food) + ' food' : ''}${r.byName ? ' · set by ' + esc(r.byName) : ''}${r.stopped ? ' · stopped' : ''}</small></span>
+        <span class="end"><button class="btn small ghost" data-rstop="${r.id}">${r.stopped ? 'Restart' : 'Stop'}</button></span></div>`; }).join('') || '<p class="sub">None yet.</p>'}</div>
+      ${m === 'family' ? `<div class="row"><label class="opt"><input type="checkbox" id="astock" ${u.autoStock !== false ? 'checked' : ''}> Weekly stock-check reminder (Sunday 10 am)</label><label class="opt"><input type="checkbox" id="ameal" ${u.autoMeal ? 'checked' : ''}> Daily meal-photo reminder (1:30 pm)</label></div>` : ''}</div>
+      <div class="card"><h2>+ New reminder</h2>
+      <div class="row"><div class="field grow"><label for="rkind">What</label><select id="rkind">${Object.entries(EN.REMINDER_KINDS).filter(([k]) => !['stock', 'meal'].includes(k)).map(([k, x]) => `<option value="${k}">${x.icon} ${esc(x.label)}</option>`).join('')}</select></div>
+        <div class="field grow"><label for="rwho">For whom</label>${members.length ? `<select id="rwho">${members.map((p) => `<option>${esc(p.name)}</option>`).join('')}</select>` : `<input id="rwho" value="${esc(u.name || '')}">`}</div></div>
+      <div class="field"><label for="rtitle">Medicine name / what for (e.g. BP tablet, Iron tablet, ANC check-up)</label><input id="rtitle"></div>
+      <div class="row"><label class="opt"><input type="checkbox" class="rslot" value="morning" checked> Morning (8:00)</label><label class="opt"><input type="checkbox" class="rslot" value="afternoon"> Afternoon (1:30)</label><label class="opt"><input type="checkbox" class="rslot" value="night"> Night (8:30)</label><div class="field"><label for="rtime">or at</label><input id="rtime" type="time"></div></div>
+      <div class="row"><div class="field grow"><label for="rrep">Repeat</label><select id="rrep"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="once">Once, on a date</option></select></div>
+        <div class="field grow"><label for="rdate">Date (once) / from</label><input id="rdate" type="date" value="${C.today()}"></div><div class="field grow"><label for="runtil">Until (optional)</label><input id="runtil" type="date"></div>
+        <div class="field grow" id="rfoodbox"><label for="rfood">Food</label><select id="rfood"><option value="">-</option><option value="after">After food</option><option value="before">Before food</option></select></div></div>
+      <div class="field"><label for="rnote">Note</label><input id="rnote"></div><div class="row"><button class="btn" id="radd" type="button">Save reminder</button></div></div>`;
+    bindTicks();
+    if ($('#astock')) $('#astock').addEventListener('change', () => { u.autoStock = $('#astock').checked; saveSettings(); scheduleReminders(); });
+    if ($('#ameal')) $('#ameal').addEventListener('change', () => { u.autoMeal = $('#ameal').checked; saveSettings(); scheduleReminders(); });
+    $$('[data-rstop]').forEach((b) => b.addEventListener('click', async () => { const r = S.get('reminders', b.dataset.rstop); await S.save('reminders', {id: r.id, stopped: !r.stopped}); scheduleReminders(); route(); }));
+    $('#radd').addEventListener('click', async () => {
+      const times = $$('.rslot').filter((x) => x.checked).map((x) => EN.SLOTS[x.value]).concat($('#rtime').value ? [$('#rtime').value] : []);
+      if (!times.length) return toast('Choose a time.');
+      const kind = $('#rkind').value, rep = $('#rrep').value;
+      if (!$('#rtitle').value.trim() && kind === 'medicine') return toast('Write the medicine name or what it is for.');
+      await S.save('reminders', {familyId: fid, staffId: fid ? null : settings.staffId, kind, who: $('#rwho').value.trim(), title: $('#rtitle').value.trim(), times: [...new Set(times)].sort(), repeat: rep, date: rep === 'once' ? $('#rdate').value : null,
+        start: rep !== 'once' ? $('#rdate').value : null, weekday: rep === 'weekly' ? new Date($('#rdate').value).getDay() : null, until: $('#runtil').value || null, food: kind === 'medicine' ? $('#rfood').value : '', note: $('#rnote').value.trim(),
+        byName: m === 'team' ? (me() || {}).name || '' : m === 'clinic' ? scope().name || '' : '', log: {}});
+      toast('Reminder saved.'); scheduleReminders(); if (m !== 'team') doSync(false); route();
+    });
+  }
+
+  /* ---------- points, levels and gifts ---------- */
+  const gifts = () => ((S.get('config', 'gifts') || {}).list) || {};
+  function familyData(fid) {
+    const by = (col) => S.list(col).filter((x) => x.familyId === fid);
+    return {reports: by('reports'), meals: by('meals'), pantry: by('pantry'), purchases: by('purchases'), reminders: by('reminders')};
+  }
+  function shopData(sid) {
+    const cat = S.get('catalog', 'cat_' + sid), g = S.list('shopgrade').filter((x) => x.shopId === sid);
+    return {shopId: sid, purchases: S.list('purchases').filter((x) => x.shopId === sid), orders: S.list('orders').filter((o) => o.shopId === sid), catalogUpdates: cat && cat.updatedOn ? [cat.updatedOn] : [], grades: g};
+  }
+  function staffData() { const all = (c) => S.list(c); return {houses: all('houses'), visits: all('visits'), responses: all('responses'), reports: all('reports'), requests: all('requests'), consults: all('consults')}; }
+  function standingCard(st, link) {
+    return `<div class="card"><div class="row sb"><h2>${st.level.icon} ${esc(st.level.name)}</h2>${link ? `<a class="btn small ghost" href="${link}">Points and gifts</a>` : ''}</div>
+      <p><b>${st.total} points</b> · ${st.week} this week</p><div class="bar" role="progressbar" aria-valuenow="${st.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${st.pct}%"></span></div>
+      <p class="sub">${st.next ? `${st.toNext} more points to ${st.next.icon} ${esc(st.next.name)}` : 'Top level reached. Thank you!'}</p></div>`;
+  }
+  function pointsScreen() {
+    const m = useMode(), u = scope();
+    crumbs([['Home', '#/'], ['Points and gifts', '']]);
+    if (m === 'team') return teamPointsScreen();
+    const who = m === 'shop' ? 'shop' : 'family';
+    const ev = who === 'shop' ? EN.shopEvents(shopData(u.shopId)) : EN.familyEvents(familyData(u.familyId));
+    const claims = S.list('rewards').filter((r) => (who === 'shop' ? r.shopId === u.shopId : r.familyId === u.familyId));
+    const st = EN.standing(ev, who, gifts(), claims);
+    const how = who === 'shop' ? [['Each sale recorded (up to 20 a day)', 1], ['Each order delivered', 3], ['Price list kept up to date (weekly)', 5], ['Hygiene grade A / B', '50 / 20']]
+      : Object.entries(EN.REPORT_POINTS).map(([k, p]) => [(CM.REPORT_KINDS[k] || {}).label + ' (once checked)', p]).concat([['Problem confirmed fixed', '+' + EN.FIXED_BONUS], ['Meal photo (1 a day)', 3], ['Stock check (1 a week)', 5], ['Food record (2 a day)', '1-2'], ['Medicines ticked as taken (a day)', 1]]);
+    view.innerHTML = `${standingCard(st)}
+      <div class="card"><h2>🎁 Gifts</h2><p class="sub">A gift at every level, from your health team (useful health items, never money). Ask for it here; your volunteer brings it.</p>
+        <div class="list">${EN.LEVELS.filter((l) => l.n >= 2).map((l) => { const g = st.gifts.find((x) => x.level === l.n), gift = (Object.assign({}, EN.GIFTS[who], gifts()[who] || {}))[l.n];
+          return `<div class="item"><span class="ic">${l.icon}</span><span class="grow"><b>Level ${l.n}: ${esc(l.name)} (${l.min} points)</b><small>${esc(gift || '')}</small></span>
+          <span class="end">${!g ? '<span class="pill">locked</span>' : g.claim ? (g.claim.status === 'given' ? `<span class="pill ok">received ${fmt(g.claim.givenOn)}</span>` : '<span class="pill warn">asked</span>') : `<button class="btn small" data-claim="${l.n}" data-gift="${esc(gift)}">Ask for it</button>`}</span></div>`; }).join('')}</div></div>
+      <div class="card"><h2>How to earn points</h2><p class="sub">Points count only after your volunteer checks what you sent. False reports earn nothing.</p><table class="vtable">${how.map(([a, b]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</table></div>
+      <div class="card"><h2>Recent points</h2><table class="vtable">${ev.slice(0, 25).map((e) => `<tr><td>${fmt(e.date)}</td><td>${esc(e.what)}</td><td>+${e.pts}</td></tr>`).join('') || '<tr><td class="sub">None yet: send a report or log a meal.</td></tr>'}</table></div>`;
+    $$('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
+      await S.save('rewards', Object.assign({level: +b.dataset.claim, gift: b.dataset.gift, points: st.total, status: 'asked', askedOn: C.today()}, who === 'shop' ? {shopId: u.shopId, name: u.shopName} : {familyId: u.familyId, name: u.name || ''}));
+      toast('Asked. Your volunteer will bring it.'); doSync(false); route();
+    }));
+  }
+  function teamPointsScreen() {
+    const d = staffData(), staff = S.list('staff').map((s) => ({s, st: EN.standing(EN.staffEvents(d, s.id), 'staff', gifts(), [])})).sort((a, b) => b.st.total - a.st.total);
+    const fams = S.list('families').map((f) => ({f, st: EN.standing(EN.familyEvents(familyData(f.id)), 'family', gifts(), [])})).filter((x) => x.st.total > 0).sort((a, b) => b.st.total - a.st.total).slice(0, 15);
+    const mine = staff.find((x) => x.s.id === settings.staffId);
+    view.innerHTML = `${mine ? standingCard(mine.st) : ''}
+      <div class="card"><h2>🏅 Staff and volunteers</h2><p class="sub">Houses listed 5, visits 2, forms 3, reports checked 2, requests and doctors' follow-ups done 5.</p><table class="vtable">${staff.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.s.name)}</td><td>${x.st.level.icon} ${esc(x.st.level.name)}</td><td><b>${x.st.total}</b></td><td>${x.st.week} this week</td></tr>`).join('')}</table></div>
+      <div class="card"><h2>🏠 Most active families</h2><p class="sub">Only the team sees this list.</p><table class="vtable">${fams.map((x, i) => `<tr><td>${i + 1}</td><td><a href="#/house/${x.f.houseId}">Family of ${esc(x.f.head)}</a></td><td>${x.st.level.icon} ${esc(x.st.level.name)}</td><td><b>${x.st.total}</b></td></tr>`).join('') || '<tr><td class="sub">None yet.</td></tr>'}</table></div>
+      <div class="card"><h2>🎁 Gift list</h2><p class="sub">What each level earns. Change it to what you can give (Panchayat, NHM IEC or CSR funds); keep to useful health items, never cash.</p>
+        ${['family', 'shop', 'staff'].map((w) => `<h3>${w === 'family' ? 'Families' : w === 'shop' ? 'Shops' : 'Staff and volunteers'}</h3>${EN.LEVELS.filter((l) => l.n >= 2).map((l) => `<div class="field"><label for="g_${w}_${l.n}">${l.icon} Level ${l.n} (${l.min} points)</label><input id="g_${w}_${l.n}" value="${esc((Object.assign({}, EN.GIFTS[w], gifts()[w] || {}))[l.n] || '')}"></div>`).join('')}`).join('')}
+        <div class="row"><button class="btn" id="gsave" type="button">Save gift list</button></div></div>`;
+    $('#gsave').addEventListener('click', async () => {
+      const list = {};
+      for (const w of ['family', 'shop', 'staff']) { list[w] = {}; for (const l of EN.LEVELS.filter((x) => x.n >= 2)) list[w][l.n] = $(`#g_${w}_${l.n}`).value.trim(); }
+      await S.save('config', {id: 'gifts', list}); toast('Gift list saved; phones see it after sync.');
+    });
+  }
+
+  /* ---------- consultations ---------- */
+  const seenMap = () => { try { return JSON.parse(localStorage.getItem('cg-seen') || '{}'); } catch (e) { return {}; } };
+  function markSeen(id) { const m = seenMap(); m[id] = new Date().toISOString(); localStorage.setItem('cg-seen', JSON.stringify(m)); }
+  /** Something new for this side? side: 'field' or 'clinic'. */
+  function consultUnread(c, side) {
+    const seen = seenMap()[c.id] || '';
+    const other = side === 'field' ? 'clinic' : 'field';
+    if (S.list('messages').some((x) => x.consultId === c.id && x.from === other && x.at > seen)) return true;
+    if (side === 'field') return (c.repliedAt && c.repliedAt > seen) || (c.direction === 'facility-to-field' && !seen);
+    return c.direction !== 'facility-to-field' && !seen;
+  }
+  /** Consultations the field team should look at: replies, the facility's requests, follow-ups due within 3 days. */
+  function consultTodo() {
+    const soon = C.addDays(C.today(), 3);
+    return S.list('consults').filter((c) => !c.deleted && c.status !== 'closed' && (consultUnread(c, 'field') || (c.followUp && c.followUp.date && !c.followUp.done && c.followUp.date <= soon)));
+  }
+  const consultPill = (c) => ({waiting: '<span class="pill warn">waiting for the doctor</span>', seen: '<span class="pill">seen</span>', advised: '<span class="pill ok">advice given</span>', followup: '<span class="pill warn">follow-up due ' + fmt((c.followUp || {}).date) + '</span>', closed: '<span class="pill ok">closed</span>'})[CM.consultState(c)];
+  function consultsCard(p) {
+    const cs = S.list('consults').filter((c) => c.personId === p.id && !c.deleted).sort((a, b) => ((a.updatedAt || '') < (b.updatedAt || '') ? 1 : -1));
+    return `<div class="card"><div class="row sb"><h2>🩺 Doctor / ANM consultations</h2><div class="row"><a class="btn small" href="#/consult/new?person=${p.id}">Ask a doctor / refer</a>${p.familyId ? `<a class="btn small ghost" href="#/reminders?family=${p.familyId}">⏰ Remind the family</a>` : ''}</div></div>
+      ${cs.length ? `<div class="list">${cs.map((c) => `<a class="item" href="#/consult/${c.id}"><span class="ic">🩺</span><span class="grow"><b>${esc(c.facilityName || '')} · ${esc(c.to || '')}</b><small>${fmt((c.sentOn || c.updatedAt || '').slice(0, 10))} · ${esc((c.question || '').slice(0, 90))}</small>${c.advice ? `<small>Advice: ${esc(c.advice.slice(0, 120))}</small>` : ''}</span><span class="end">${consultPill(c)}</span></a>`).join('')}</div>` : '<p class="sub">Ask the PHC / sub-centre doctor or ANM about this person; the advice and any follow-up come back here and to your reminders.</p>'}</div>`;
+  }
+  function facilitiesFor(pt) {
+    return S.list('facilities').filter((f) => !f.deleted && !['pharmacy', 'lab', 'village'].includes(f.level)).map((f) => ({f, d: C.hasPoint(pt) && C.hasPoint(f) ? C.distance(pt, f) : null, rank: C.levelOf(f.level).rank}))
+      .sort((a, b) => (a.rank === 2 ? -1 : 0) - (b.rank === 2 ? -1 : 0) || (a.d ?? 1e9) - (b.d ?? 1e9));
+  }
+  function consultNewScreen() {
+    const p = S.get('people', q('person'));
+    if (!p) return notFound();
+    const h = p.houseId && S.get('houses', p.houseId), g = S.get('grids', p.gridId), fs = facilitiesFor(h || (g && g.centre));
+    crumbs([[p.name, '#/person/' + p.id], ['Ask a doctor / refer', '']]);
+    let photo = null;
+    const meds = SK.personHistory(moves(), p.id).slice(0, 5).map((m) => SK.item(m.itemId).name);
+    if (!fs.length) { view.innerHTML = '<div class="card"><p class="sub">Add the sub-centre, PHC or hospital first (Home → Health facilities).</p><a class="btn" href="#/facilities">Health facilities</a></div>'; return; }
+    view.innerHTML = `<div class="card"><h1>🩺 Ask a doctor / refer: ${esc(p.name)}</h1><p class="sub">${esc(sexAge(p))} · ${esc(p.hdssId || '')}. The facility sees a short summary of this person (name, age, HDSS ID, village, phone, long-term illnesses, medicines given) with your question, never the whole record.</p>
+      <div class="row"><div class="field grow"><label for="cfac">Facility</label><select id="cfac">${fs.map((x) => `<option value="${x.f.id}">${esc(x.f.name)} (${esc(C.levelOf(x.f.level).label.split(' (')[0])}${x.d != null ? ', ' + esc(C.distanceText(x.d)) : ''})</option>`).join('')}</select></div>
+        <div class="field grow"><label for="cto">To</label><select id="cto">${CM.CONSULT_TO.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div><div class="field grow"><label for="curg">How urgent</label><select id="curg">${CM.CONSULT_URGENCY.map((x, i) => `<option ${i === 2 ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+      <p class="alert high" id="cemerg" hidden>Emergency: call 108 and send the patient now. This message only helps the facility get ready.</p>
+      <div class="field"><label for="cq">Your question</label><textarea id="cq" rows="3" placeholder="e.g. BP 170/104 twice this week on amlodipine 5 mg. Increase dose or send to PHC?"></textarea></div>
+      <div class="field"><label for="cfind">What you found (BP, sugar, temperature, weight, MUAC, Hb, symptoms, since when)</label><textarea id="cfind" rows="3"></textarea></div>
+      ${photoField('cph', 'Photo (wound, rash, report or prescription; no face unless needed and agreed)')}
+      <label class="opt"><input type="checkbox" id="ccons"> The person (or parent) agrees to share this with the facility</label>
+      <div class="row"><button class="btn" id="csend" type="button">Send</button></div></div>`;
+    bindPhoto('cph', (x) => { photo = x; });
+    $('#curg').addEventListener('change', () => { $('#cemerg').hidden = !/^Emergency/.test($('#curg').value); });
+    $('#csend').addEventListener('click', async () => {
+      if (!$('#ccons').checked) return toast('Ask the person first, and tick that they agree.');
+      if (!$('#cq').value.trim()) return toast('Write your question.');
+      const f = S.get('facilities', $('#cfac').value);
+      const c = await S.save('consults', {personId: p.id, familyId: p.familyId || null, houseId: p.houseId || null, gridId: p.gridId, facilityId: f.id, facilityName: f.name, to: $('#cto').value, urgency: $('#curg').value,
+        question: $('#cq').value.trim(), findings: $('#cfind').value.trim(), photo, consent: true, direction: 'field-to-facility', status: 'sent', fromStaff: settings.staffId, fromName: (me() || {}).name || '', sentOn: C.today(),
+        patient: CM.snapshot(p, {sexAge: sexAge(p), village: g ? g.village || g.name : '', pregnant: SV.isPregnant(p), medicines: meds})});
+      toast('Sent to ' + f.name + '. The reply comes to your inbox.'); doSync(false); go('#/consult/' + c.id);
+    });
+  }
+  function consultScreen(id) {
+    const c = S.get('consults', id), m = useMode();
+    if (!c) return notFound();
+    const pt = c.patient || {};
+    crumbs(m === 'clinic' ? [['Patients', '#/'], [pt.name || 'Patient', '']] : [[pt.name || 'Person', c.personId ? '#/person/' + c.personId : ''], ['Consultation', '']]);
+    const msgs = S.list('messages').filter((x) => x.consultId === id).sort((a, b) => (a.at < b.at ? -1 : 1));
+    const fu = c.followUp || {};
+    const clinic = m === 'clinic';
+    view.innerHTML = `<div class="card"><div class="row sb"><h1>🩺 ${esc(pt.name || '')}</h1>${consultPill(c)}</div>
+      <p class="sub">${esc([pt.sexAge, pt.hdssId, pt.village, pt.phone && '📞 ' + pt.phone].filter(Boolean).join(' · '))}${pt.pregnant ? ' · pregnant' + (pt.lmp ? ' (LMP ' + fmt(pt.lmp) + ')' : '') : ''}</p>
+      ${(pt.conditions || []).length ? `<p class="sub">Long-term: ${esc(pt.conditions.join(', '))}</p>` : ''}${(pt.medicines || []).length ? `<p class="sub">Given recently: ${esc(pt.medicines.join(', '))}</p>` : ''}
+      <p class="sub">${c.direction === 'facility-to-field' ? 'From ' + esc(c.facilityName || '') + ' to the field team' : 'From ' + esc(c.fromName || 'field worker') + ' to ' + esc(c.to || '') + ' at ' + esc(c.facilityName || '')} · ${fmt(c.sentOn)} · <b>${esc(c.urgency || '')}</b></p>
+      ${c.question ? `<h2>Question</h2><p>${esc(c.question)}</p>` : ''}${c.findings ? `<h2>Findings</h2><p>${esc(c.findings)}</p>` : ''}${thumb(c.photo)}</div>
+      ${c.advice || c.action ? `<div class="card"><h2>Advice from ${esc(c.doctor || c.seenBy || 'the facility')}${c.regNo ? ' (Reg. ' + esc(c.regNo) + ')' : ''}</h2><p>${esc(c.advice || '')}</p>
+        ${c.action ? `<p><b>${esc(CM.CONSULT_ACTIONS[c.action] || c.action)}</b>${c.comeOn ? ' on ' + fmt(c.comeOn) : ''}${c.referTo ? ' → ' + esc(c.referTo) : ''}</p>` : ''}${c.rx ? `<p class="sub"><b>Medicines advised:</b> ${esc(c.rx)}</p>` : ''}<p class="sub">${fmt(c.seenOn)}</p></div>` : ''}
+      ${fu.date ? `<div class="card"><h2>Follow-up for the field team</h2><p><b>${fmt(fu.date)}</b>: ${esc(fu.what || '')}</p>${fu.done ? `<p class="pill ok">Done ${fmt(fu.doneOn)}: ${esc(fu.result || '')}</p>` : clinic ? '<p class="sub">The field worker reports back here.</p>' : `<div class="field"><label for="furesult">Result (e.g. BP 138/88, taking tablets)</label><input id="furesult"></div><button class="btn" id="fudone" type="button">Follow-up done</button>`}</div>` : ''}
+      ${clinic && c.status !== 'closed' ? `<div class="card"><h2>Your reply</h2><p class="sub">Telemedicine Practice Guidelines 2020: you advise the health worker who is with the patient. Medicines advised carry your name and registration number. For emergencies, refer.</p>
+        <div class="field"><label for="radv">Advice</label><textarea id="radv" rows="3">${esc(c.advice || '')}</textarea></div>
+        <div class="row"><div class="field grow"><label for="ract">Action</label><select id="ract">${Object.entries(CM.CONSULT_ACTIONS).map(([k, v]) => `<option value="${k}" ${c.action === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div><div class="field grow"><label for="rcome">Date (come / visit)</label><input id="rcome" type="date" value="${esc(c.comeOn || '')}"></div><div class="field grow"><label for="rref">Refer to</label><input id="rref" value="${esc(c.referTo || '')}"></div></div>
+        <div class="field"><label for="rrx">Medicines advised (name, dose, how long)</label><input id="rrx" value="${esc(c.rx || '')}"></div>
+        <div class="row"><div class="field grow"><label for="rfud">Ask the field team to check on</label><input id="rfud" type="date" value="${esc(fu.date || '')}"></div><div class="field grow"><label for="rfuw">What to check</label><input id="rfuw" value="${esc(fu.what || '')}" placeholder="e.g. BP after 2 weeks of the new dose"></div></div>
+        <div class="row"><button class="btn" id="rsend" type="button">Send reply</button></div></div>` : ''}
+      <div class="card"><h2>Messages</h2><div class="list">${msgs.map((x) => `<div class="item"><span class="ic">${x.from === 'clinic' ? '🩺' : '🧑‍⚕️'}</span><span class="grow"><b>${esc(x.name || (x.from === 'clinic' ? c.facilityName : 'Field'))}</b><small>${esc(new Date(x.at).toLocaleString())}</small><span>${esc(x.text)}</span>${thumb(x.photo)}</span></div>`).join('') || '<p class="sub">None.</p>'}</div>
+        <div class="row"><input id="mtext" class="grow" placeholder="Write a message"><button class="btn small" id="msend" type="button">Send</button></div>
+        ${!clinic && c.status !== 'closed' ? '<div class="row"><button class="btn small ghost" id="cclose" type="button">Close this consultation</button></div>' : ''}</div>`;
+    markSeen(id); // kept on this phone only, so opening a consultation never overwrites the other side's reply
+    $('#msend').addEventListener('click', async () => {
+      const t = $('#mtext').value.trim(); if (!t) return;
+      await S.save('messages', {consultId: id, facilityId: c.facilityId, from: clinic ? 'clinic' : 'field', name: clinic ? (scope().name || '') + ' (' + (scope().role || 'facility') + ')' : (me() || {}).name || '', text: t, at: new Date().toISOString()});
+      doSync(false); route();
+    });
+    if ($('#rsend')) $('#rsend').addEventListener('click', async () => {
+      const u = scope();
+      await S.save('consults', {id, status: 'advised', advice: $('#radv').value.trim(), action: $('#ract').value, comeOn: $('#rcome').value || null, referTo: $('#rref').value.trim(), rx: $('#rrx').value.trim(),
+        repliedAt: new Date().toISOString(), doctor: u.name || '', regNo: u.regNo || '', seenBy: (u.name || '') + (u.role ? ' (' + u.role + ')' : ''), seenOn: C.today(), followUp: $('#rfud').value ? {date: $('#rfud').value, what: $('#rfuw').value.trim()} : null});
+      toast('Reply sent.'); doSync(false); route();
+    });
+    if ($('#fudone')) $('#fudone').addEventListener('click', async () => { await S.save('consults', {id, followUp: Object.assign({}, fu, {done: true, doneOn: C.today(), result: $('#furesult').value.trim(), doneById: settings.staffId})}); if (c.personId) await logVisit(c.gridId, 'followup', 'person', c.personId, {note: 'Doctor\'s follow-up: ' + $('#furesult').value.trim()}); toast('Saved; the facility sees the result.'); scheduleReminders(); doSync(false); route(); });
+    if ($('#cclose')) $('#cclose').addEventListener('click', async () => { await S.save('consults', {id, status: 'closed', closedOn: C.today()}); toast('Closed.'); route(); });
+  }
+  /** Clinic phone home: consultations for this facility. */
+  function clinicHome() {
+    const u = scope();
+    if (!u.facilityId) { view.innerHTML = `${joinCard()}<div class="card"><h1>🩺 For doctors, ANMs and CHOs</h1><p class="sub">See questions and referrals from field workers in your area, reply with advice, give a date to come, and ask the field team to follow up at home. You see only consultations sent to your facility.</p>${u.join ? '' : '<a class="btn" href="#/join">Connect</a>'}</div>`; return; }
+    const cs = S.list('consults').filter((c) => c.facilityId === u.facilityId && !c.deleted);
+    const unread = (c) => consultUnread(c, 'clinic');
+    const urgentFirst = (a, b) => CM.CONSULT_URGENCY.indexOf(a.urgency) - CM.CONSULT_URGENCY.indexOf(b.urgency) || ((a.sentOn || '') < (b.sentOn || '') ? -1 : 1);
+    const groups = [['🆕 New and waiting for you', cs.filter((c) => ['sent', 'seen'].includes(c.status) && c.direction !== 'facility-to-field').sort(urgentFirst)],
+      ['💬 New messages', cs.filter((c) => c.status !== 'closed' && unread(c) && !['sent', 'seen'].includes(c.status))],
+      ['✅ Follow-up results from the field team', cs.filter((c) => c.followUp && c.followUp.done && c.status !== 'closed')],
+      ['🏠 Follow-ups waiting with the field team', cs.filter((c) => c.followUp && c.followUp.date && !c.followUp.done && c.status !== 'closed' && !['sent', 'seen'].includes(c.status))],
+      ['✓ Recently closed', cs.filter((c) => c.status === 'closed').slice(-10)]];
+    const row = (c) => `<a class="item" href="#/consult/${c.id}"><span class="ic">${/^Emergency/.test(c.urgency) ? '🚑' : '🩺'}</span><span class="grow"><b>${esc((c.patient || {}).name || '')} · ${esc((c.patient || {}).sexAge || '')}</b><small>${esc(c.urgency || '')} · ${fmt(c.sentOn)} · from ${esc(c.fromName || '')} · ${esc((c.question || c.reason || '').slice(0, 100))}</small></span><span class="end">${consultPill(c)}${unread(c) && !['sent', 'seen'].includes(c.status) ? ' <span class="pill red">new message</span>' : ''}${c.followUp && c.followUp.done ? ' <span class="pill ok">' + esc(c.followUp.result || 'done') + '</span>' : ''}</span></a>`;
+    view.innerHTML = `${joinCard()}<div class="card"><div class="row sb"><h1>🩺 ${esc(u.facilityName || 'Facility')}</h1><button class="btn small ghost" id="csync" type="button">Check for new</button></div><p class="sub">${esc(u.name || '')}${u.role ? ' · ' + esc(u.role) : ''}</p>
+      <div class="row"><a class="btn" href="#/consultask">➕ Ask the field team to see a patient at home</a></div></div>
+      ${groups.map(([t, list]) => `<div class="card"><h2>${t} (${list.length})</h2><div class="list">${list.map(row).join('') || '<p class="sub">None.</p>'}</div></div>`).join('')}`;
+    $('#csync').addEventListener('click', async () => { await doSync(true); route(); });
+  }
+  /** Clinic: a patient seen at the facility needs a home visit (back-referral). */
+  function consultAskScreen() {
+    const u = scope();
+    crumbs([['Patients', '#/'], ['Ask the field team', '']]);
+    let personId = null;
+    view.innerHTML = `<div class="card"><h1>➕ Ask the field team to see a patient</h1><p class="sub">For a patient seen here who needs a home visit: missed doses, a newborn, TB treatment, a high-risk pregnancy, BP / sugar control. Scan their CareGrid card if they have one.</p>
+      <div class="row"><input id="aqcard" class="grow" placeholder="CareGrid card (CG:P:…) if they have one"><button class="btn small ghost" id="aqscan" type="button">📷 Scan</button></div><video id="cam" playsinline muted hidden class="cam"></video><canvas id="cv" hidden></canvas>
+      <div class="row"><div class="field grow"><label for="aqname">Name</label><input id="aqname"></div><div class="field grow"><label for="aqage">Age / sex</label><input id="aqage" placeholder="e.g. 54 F"></div><div class="field grow"><label for="aqphone">Phone</label><input id="aqphone" type="tel"></div></div>
+      <div class="field"><label for="aqvill">Village / ward / landmark</label><input id="aqvill"></div>
+      <div class="field"><label for="aqwhy">Why (diagnosis, treatment, what happened)</label><textarea id="aqwhy" rows="3"></textarea></div>
+      <div class="row"><div class="field grow"><label for="aqdate">Visit by</label><input id="aqdate" type="date" value="${C.addDays(C.today(), 3)}"></div><div class="field grow"><label for="aqwhat">What to check / do</label><input id="aqwhat" placeholder="e.g. check she takes the TB tablets daily"></div></div>
+      <div class="row"><div class="field grow"><label for="aqurg">How urgent</label><select id="aqurg">${CM.CONSULT_URGENCY.slice(1).map((x) => `<option>${esc(x)}</option>`).join('')}</select></div></div>
+      <div class="row"><button class="btn" id="aqsend" type="button">Send to the field team</button></div></div>`;
+    $('#aqscan').addEventListener('click', () => scanInto($('#cam'), $('#cv'), (t) => { $('#aqcard').value = t; }));
+    $('#aqsend').addEventListener('click', async () => {
+      const sc = ID.parseScan($('#aqcard').value); personId = sc.kind === 'person' ? sc.id : null;
+      if (!$('#aqname').value.trim() || !$('#aqwhat').value.trim()) return toast('Give the name and what to check.');
+      await S.save('consults', {personId, facilityId: u.facilityId, facilityName: u.facilityName || '', direction: 'facility-to-field', status: 'advised', urgency: $('#aqurg').value, reason: $('#aqwhy').value.trim(), question: $('#aqwhy').value.trim(),
+        patient: {name: $('#aqname').value.trim(), sexAge: $('#aqage').value.trim(), phone: $('#aqphone').value.trim(), village: $('#aqvill').value.trim()}, followUp: {date: $('#aqdate').value, what: $('#aqwhat').value.trim()},
+        fromName: (u.name || '') + (u.role ? ' (' + u.role + ')' : ''), doctor: u.name || '', regNo: u.regNo || '', sentOn: C.today(), seenOn: C.today(), repliedAt: new Date().toISOString()});
+      toast('Sent to the field team.'); doSync(false); go('#/');
+    });
+  }
+
+  /* ---------- how this phone is used: team, shop counter, family or department ---------- */
+  function useHome() {
+    crumbs([]);
+    const m = useMode();
+    if (scope().join && scope().join.status === 'pending' && (!checkJoin.at || Date.now() - checkJoin.at > 120e3)) { checkJoin.at = Date.now(); checkJoin(false); }
+    const r = m === 'shop' ? shopHome() : m === 'agency' ? agencyHome() : m === 'clinic' ? clinicHome() : familyHome();
+    if (m === 'family' && scope().familyId) { view.insertAdjacentHTML('afterbegin', remindersTodayCard()); bindTicks(); }
+    if (m === 'shop' && scope().shopId) view.insertAdjacentHTML('beforeend', standingCard(EN.standing(EN.shopEvents(shopData(scope().shopId)), 'shop', gifts(), S.list('rewards').filter((x) => x.shopId === scope().shopId)), '#/points'));
+    if ($('#jcheck')) $('#jcheck').addEventListener('click', () => checkJoin(true));
+    return r;
+  }
+  function useCard() {
+    const u = settings.use || {mode: 'team'};
+    return `<div class="card"><h2>How this phone is used</h2>
+      <p class="sub">Team: health staff and volunteers (everything). Shop counter: a shopkeeper records sales to card holders. Family: a mother records food bought, stock checks and meal photos. Shop and family phones can only upload these records, need a limited sync token (LIMITED_TOKENS on the server) and never receive anyone's data.</p>
+      <div class="field"><label>Use</label><select id="umode"><option value="team">Team (health staff / volunteer)</option><option value="shop" ${u.mode === 'shop' ? 'selected' : ''}>Shop counter</option><option value="clinic" ${u.mode === 'clinic' ? 'selected' : ''}>Doctor / ANM / CHO at a facility</option><option value="agency" ${u.mode === 'agency' ? 'selected' : ''}>Department (municipal / panchayat, veterinary, water)</option><option value="family" ${u.mode === 'family' ? 'selected' : ''}>Family</option></select></div>
+      <div id="ushop" ${u.mode === 'shop' ? '' : 'hidden'}><div class="field"><label>Shop code (scan the shop's QR from the health team)</label><input id="ushopid" value="${esc(u.shopId ? 'CG:L:' + u.shopId : '')}"></div>
+        <div class="field"><label>Shop name</label><input id="ushopname" value="${esc(u.shopName || '')}"></div><div class="field"><label>Shop UPI ID (name@bank), for the payment QR</label><input id="uupi" value="${esc(u.upi || '')}"></div></div>
+      <div id="uag" ${u.mode === 'agency' ? '' : 'hidden'}><p class="sub">Department and doctor / ANM phones connect by asking to join (Home → Connect); the health team approves.</p></div>
+      <p class="sub" id="ujoinhint" ${u.mode === 'shop' || u.mode === 'family' ? '' : 'hidden'}>Leave the code empty to connect by asking to join (the volunteer approves), or fill it in if the health team gave you a code and token.</p>
+      <div id="ufam" ${u.mode === 'family' ? '' : 'hidden'}><div class="field"><label>Family card code (scan your family card)</label><input id="ufamid" value="${esc(u.familyId ? 'CG:F:' + u.familyId : '')}"></div></div>
+      <div class="row"><button class="btn small ghost" id="uscan" type="button">📷 Scan code</button><button class="btn small" id="usave">Save</button></div>
+      <video id="cam" playsinline muted hidden style="width:100%;max-width:320px;border-radius:12px;background:#000"></video><canvas id="cv" hidden></canvas></div>`;
+  }
+  function bindUseCard() {
+    const show = () => { const m = $('#umode').value; $('#ushop').hidden = m !== 'shop'; $('#ufam').hidden = m !== 'family'; $('#uag').hidden = !['agency', 'clinic'].includes(m); $('#ujoinhint').hidden = !['shop', 'family'].includes(m); };
+    $('#umode').addEventListener('change', show);
+    $('#uscan').addEventListener('click', () => scanInto($('#cam'), $('#cv'), (t) => { if ($('#umode').value === 'shop') $('#ushopid').value = t; else $('#ufamid').value = t; }));
+    $('#usave').addEventListener('click', () => {
+      const mode = $('#umode').value;
+      const keep = settings.use && settings.use.mode === mode ? settings.use : {};
+      if (mode === 'team') settings.use = {mode};
+      else if (mode === 'agency' || mode === 'clinic') settings.use = Object.assign({}, keep, {mode});
+      else if (mode === 'shop' && !$('#ushopid').value.trim()) settings.use = Object.assign({}, keep, {mode, shopName: $('#ushopname').value.trim() || keep.shopName || '', upi: $('#uupi').value.trim() || keep.upi || ''});
+      else if (mode === 'family' && !$('#ufamid').value.trim()) settings.use = Object.assign({}, keep, {mode});
+      else if (mode === 'shop') {
+        const sc = ID.parseScan($('#ushopid').value), upi = $('#uupi').value.trim();
+        if (sc.kind !== 'place') return toast('Scan the shop QR (it starts with CG:L:).');
+        if (upi && !FD.UPI_RE.test(upi)) return toast('The UPI ID should look like name@bank.');
+        settings.use = Object.assign({}, keep, {mode, shopId: sc.id, shopName: $('#ushopname').value.trim() || 'Shop', upi});
+      } else {
+        const sc = ID.parseScan($('#ufamid').value);
+        if (sc.kind !== 'family') return toast('Scan the family card (it starts with CG:F:).');
+        settings.use = Object.assign({}, keep, {mode, familyId: sc.id});
+      }
+      saveSettings(); toast('Saved.'); go('#/');
+    });
+  }
+
   function q(param) { return new URLSearchParams(location.hash.split('?')[1] || '').get(param); }
   function editScreen(kind, id) {
     const isNew = id === 'new' || !id;
@@ -963,6 +2661,7 @@
         }});
     }
     if (kind === 'place') {
+      if (isNew && !q('checked') && S.list('places').some((x) => x.type === q('type') && x.status !== 'closed')) return go('#/placefind?type=' + q('type') + '&grid=' + q('grid'));
       const p = isNew ? {type: q('type'), gridId: q('grid'), status: 'open'} : S.get('places', id);
       const T = Q.PLACE_TYPES[p.type] || Q.PLACE_TYPES.other, g = S.get('grids', p.gridId);
       crumbs([[g.code, '#/grid/' + g.id + '/places'], [isNew ? 'New ' + T.label : p.name || T.label, '']]);
@@ -978,7 +2677,10 @@
           for (const f of T.fields) fields[f.key] = v['fx_' + f.key];
           const r = await S.save('places', Object.assign({id: isNew ? undefined : id, gridId: p.gridId, type: p.type, name: v.name, fields, checks: v.checks || [], status: 'open', inspected: C.today(), formVersion: FORM_VERSION}, gpsToPoint(v.gps)));
           await logVisit(p.gridId, 'place', 'place', r.id, {note: v.note || '', fields, checks: v.checks || []});
-          toast(C.placeRisky(r) ? 'Saved. This place needs action: see Alerts.' : 'Saved.'); go('#/grid/' + p.gridId + '/places');
+          if (FD.isShop(r.type)) await S.save('shopgrade', Object.assign({id: 'sg_' + r.id, shopId: r.id, inspected: r.inspected}, CM.shopGrade(r)));
+          toast(C.placeRisky(r) ? 'Saved. This place needs action: see Alerts.' : 'Saved.');
+          if (isNew && q('link') && S.get('people', q('link'))) return go('#/person/' + q('link') + '?linkto=' + r.id);
+          go('#/grid/' + p.gridId + '/places');
         }});
     }
     if (kind === 'facility') {
@@ -1032,6 +2734,7 @@
     view.innerHTML = `<div class="card"><h1>Settings</h1>
       <h2>Training mode</h2><p class="sub">Practise with made-up data in a separate database that never syncs.</p>
       <div class="row"><button class="btn ${settings.training ? 'danger' : 'ghost'}" id="train">${settings.training ? 'Leave training mode' : 'Turn on training mode'}</button>${settings.training ? '<button class="btn ghost" id="demo">Load demo grid</button>' : ''}</div></div>
+      ${useCard()}
       <div class="card"><h2>Sync</h2><p class="sub">Everything is saved on this phone first. Upload sends it to your team's CareGrid server (laptop, office PC, NAS or cloud). ${pend} change(s) waiting · last sync ${last ? new Date(last).toLocaleString('en-IN') : 'never'}.</p>
       ${settings.training ? '<p class="pill warn">Sync is off in training mode.</p>' : `<div class="field"><label>Server address</label><input id="surl" type="url" placeholder="http://192.168.1.10:8790" value="${esc(s.url)}"></div>
       <div class="field"><label>Sync token</label><input id="stok" type="password" value="${esc(s.token)}"></div>
@@ -1044,6 +2747,7 @@
       <div class="card"><h2>Export</h2><div class="row"><select id="xc">${cols.map((c) => `<option>${c}</option>`).join('')}</select><button class="btn small ghost" id="xcsv">CSV</button><button class="btn small ghost" id="xgeo">All grids map (GeoJSON)</button><button class="btn small ghost" id="xtrain">AI training table (grid-weeks)</button><button class="btn small ghost" id="xjson">Everything (JSON)</button></div>
       <p class="sub">GeoJSON and the training table leave out names and phone numbers.</p></div>
       <div class="card"><h2>About</h2><p class="sub">CareGrid ${FORM_VERSION} · device ${esc(S.device)} · Every question has a reason and a reference: tap ⓘ on any form, or see docs/QUESTIONS.md.</p></div>`;
+    bindUseCard();
     $('#train').addEventListener('click', () => { settings.training = !settings.training; settings.staffId = ''; saveSettings(); location.hash = '#/'; location.reload(); });
     if ($('#demo')) $('#demo').addEventListener('click', loadDemo);
     if ($('#ssave')) $('#ssave').addEventListener('click', async () => {
@@ -1078,8 +2782,9 @@
     if (settings.training) { if (loud) toast('No sync in training mode.'); return; }
     if (settings.sync.mode !== 'http') { if (loud) go('#/settings'); return; }
     $('#syncbtn').textContent = 'Syncing…';
-    try { const r = await SY.run(S, settings.sync); toast(`Synced: ${r.sent} sent, ${r.received} received.`); } catch (e) { if (loud) toast('Sync failed: ' + e.message + ' Data is safe on this phone.'); }
+    try { const m = useMode(); const r = await SY.run(S, m === 'team' ? settings.sync : Object.assign({}, settings.sync, {only: CM.SENDS[m] || SHOP_COLS, receive: CM.RECEIVES[m] || []})); toast(`Synced: ${r.sent} sent, ${r.received} received.`); } catch (e) { if (loud) toast('Sync failed: ' + e.message + ' Data is safe on this phone.'); }
     $('#syncbtn').textContent = 'Sync';
+    scheduleReminders();
   }
   async function autoSync() { if (navigator.onLine !== false && SY.due(settings.sync, await S.getMeta('lastSync'))) doSync(false); }
 
@@ -1090,9 +2795,22 @@
     if (map && !location.hash.includes('/map')) { map.remove(); map = null; }
     const [path] = location.hash.replace(/^#/, '').split('?');
     const p = path.split('/').filter(Boolean);
+    atPlace = q('at') ? S.get('places', q('at')) || null : null;
+    stopCamera();
+    regTypes();
     $('#who').textContent = me() ? me().name : 'Field app';
     $('#trainflag').hidden = !settings.training;
     window.scrollTo(0, 0);
+    if (useMode() !== 'team') {
+      const m = useMode(), R = {settings: settingsScreen, join: joinScreen};
+      if (m === 'family' || m === 'shop') Object.assign(R, {points: pointsScreen});
+      if (m === 'family') Object.assign(R, {reminders: remindersScreen, buy: buyScreen, pantry: () => pantryScreen(settings.use.familyId), meal: () => mealScreen(settings.use.familyId), report: reportScreen, request: requestScreen, shops: shopsScreen, order: () => orderScreen(p[1]), mine: mineScreen});
+      if (m === 'shop' && settings.use.shopId) Object.assign(R, {buy: buyScreen, orders: shopOrdersScreen, catalog: catalogScreen, credit: creditScreen, sales: salesScreen, poster: posterScreen, shopinfo: shopInfoScreen});
+      if (m === 'agency' && settings.use.agency) R.fix = () => fixScreen(p[1]);
+      if (m === 'clinic' && settings.use.facilityId) Object.assign(R, {consult: () => consultScreen(p[1]), consultask: consultAskScreen});
+      $('#who').textContent = m === 'shop' ? 'Shop' : m === 'agency' ? 'Department' : m === 'clinic' ? (settings.use.facilityName || 'Clinic') : 'Family';
+      return R[p[0]] ? R[p[0]]() : useHome();
+    }
     if (!p.length) return home();
     if (!me() && p[0] !== 'edit' && p[0] !== 'settings') return home();
     switch (p[0]) {
@@ -1107,6 +2825,24 @@
       case 'forms': return formsScreen();
       case 'formdef': return formdefScreen(p[1]);
       case 'govdata': return govScreen();
+      case 'cards': return cardsScreen();
+      case 'scan': return scanScreen();
+      case 'record': return recordScreen(p[1]);
+      case 'register': return registerScreen(p[1]);
+      case 'stock': return stockScreen();
+      case 'store': return storeScreen(p[1]);
+      case 'plan': return planScreen();
+      case 'sitetypes': return sitetypesScreen();
+      case 'placefind': return placeFindScreen();
+      case 'inbox': return inboxScreen();
+      case 'reminders': return remindersScreen();
+      case 'points': return pointsScreen();
+      case 'consult': return p[1] === 'new' ? consultNewScreen() : consultScreen(p[1]);
+      case 'food': return foodScreen(p[1]);
+      case 'buy': return buyScreen();
+      case 'pantry': return pantryScreen(p[1]);
+      case 'meal': return mealScreen(p[1]);
+      case 'sitetype': return sitetypeScreen(p[1]);
       case 'facilities': return facilitiesScreen();
       case 'staff': return staffScreen();
       case 'settings': return settingsScreen();
@@ -1118,4 +2854,5 @@
   $('#syncbtn').addEventListener('click', () => doSync(true));
   route();
   autoSync();
+  scheduleReminders();
 })();

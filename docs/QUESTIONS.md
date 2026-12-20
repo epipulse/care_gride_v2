@@ -22,7 +22,7 @@ Filled once per grid by the supervisor or field staff.
 | Field staff responsible | Vital |  | Each grid has one named field staff member, so nothing falls between people and the visit list can be made per person. | [3] |
 | Grid volunteer: name | Vital |  | A volunteer living in the grid reports fevers, deaths, dog bites and breeding sites between staff visits (community-based surveillance). | [7][5] |
 | Grid volunteer: phone | Vital |  | For quick reporting and reminders. | [5] |
-| Tribal / high sickle-cell prevalence area | Vital |  | Turns on sickle-cell screening (age 0-40) under the National Sickle Cell Anaemia Elimination Mission. | [66] |
+| Tribal / high sickle-cell prevalence area | Vital |  | Turns on sickle-cell screening (age 0-40) under the National Sickle Cell Anaemia Elimination Mission. | [102] |
 | Grid centre (GPS) | Vital |  | Used to draw the map, find the nearest facilities and order the day's walk. | [6] |
 
 ## 2. Grid environment profile
@@ -65,7 +65,7 @@ At the first visit; at revisits one tap "No change" or edit what changed.
 | House location (GPS) | Vital | GPS taken when the form opens | Lets the app map cases, find clusters within 100 m and plan the walking order. | [6][12] |
 | House type | Vital | copied from the last house in the grid (marked "check") | Kutcha houses are a marker of poverty and of higher vector-borne and respiratory disease. | [23][38] |
 | Living area (sq ft, approx.) | Vital |  | Floor area per person shows crowding, which spreads TB, ARI and skin infections. | [38][39] |
-| Rooms used for sleeping | Vital |  | More than 3 people per room is overcrowding (UN-Habitat); crowding is a strong risk for TB and meningitis. | [39][38][76] |
+| Rooms used for sleeping | Vital |  | More than 3 people per room is overcrowding (UN-Habitat); crowding is a strong risk for TB and meningitis. | [39][38][112] |
 | Main drinking-water source | Vital | copied from the last house in the grid (marked "check") | Unimproved water sources are linked to diarrhoea, typhoid, hepatitis A/E and cholera. | [17][16] |
 | Time to fetch drinking water, round trip with queue (minutes) | Vital, when water is not piped into the house |  | JMP: an improved source more than 30 minutes away (round trip with queuing) is only a "limited" service. Long carrying falls on women and girls and means less water for hygiene. | [17] |
 | Distance to the drinking-water source (metres) | More details, when water is not piped into the house |  | Distance makes a map layer of water access; the app also works it out from the GPS of the mapped water source. | [17][6] |
@@ -102,7 +102,7 @@ One family = one kitchen / ration card. A house can have several.
 | Ration card (NFSA) | Vital |  | Access to subsidised food under the National Food Security Act; also a poverty marker. | [24] |
 | Ayushman Bharat (PM-JAY) card | Vital |  | Health-insurance cover; helps choose a referral hospital that is free for the family. | [25] |
 | Main income of the family | More details |  | Occupation shows exposures (pesticides, leptospirosis, heat) and economic risk. | [14][23] |
-| Someone migrates for work part of the year | More details |  | Migrant members miss vaccines and TB/NCD follow-up and may bring infections back. | [76][29] |
+| Someone migrates for work part of the year | More details |  | Migrant members miss vaccines and TB/NCD follow-up and may bring infections back. | [112][29] |
 
 ## 5. Person
 
@@ -118,10 +118,15 @@ Asked once. Questions appear only for the ages and sexes they apply to.
 | Pregnant now | Vital, women 15-49 years |  | Every pregnancy must be registered early for ANC. | [34][35] |
 | Last menstrual period (LMP) | Vital, if pregnant |  | Sets the expected date of delivery and the ANC schedule (first visit within 12 weeks, at least 4 visits). | [34][35] |
 | Gave birth in the last 6 weeks: date | Vital, women 15-49 not pregnant now |  | Starts home-based newborn and postnatal visits (days 1, 3, 7, 14, 21, 28, 42). | [36] |
-| Long-term illness (tick, or None) | Vital, 18 years and older |  | People with hypertension, diabetes, TB and similar need monthly follow-up and drug refills. CBAC screening starts at 30. | [37][76] |
+| Long-term illness (tick, or None) | Vital, 18 years and older |  | People with hypertension, diabetes, TB and similar need monthly follow-up and drug refills. CBAC screening starts at 30. | [37][112] |
 | Vaccines (card seen?) | Vital, children under 7 |  | Finds due, overdue and zero-dose children for the next session. | [29][30] |
 | Weight, height, MUAC | Vital, children under 5 |  | WHO z-scores show wasting, underweight and stunting; MUAC under 11.5 cm is severe acute malnutrition. | [31][32][33] |
 | Own phone | More details | copied from the family | For reminders and follow-up. | [22] |
+| RCH ID / MCP card number | More details |  | Links this record to the RCH portal and the MCP card, so the ANM and the app track the same pregnancy and child. Only with consent. | [90] |
+| ABHA number (if the person has one) | More details |  | Ayushman Bharat health ID: lets facility records be linked later, with consent. Never store Aadhaar numbers. | [89] |
+| School PEN / UDISE+ student ID | More details |  | Matches the child with school health (RBSK) records without relying on spelling of names. | [91] |
+| e-Shram UAN | More details |  | Unorganised workers registered on e-Shram can get scheme benefits; links worker health records. | [92] |
+| ESI insurance number | More details |  | ESI gives free treatment and compensation for work-related disease; the number links ESI care. | [63] |
 | Uses tobacco (smoke or chew) | More details, 15 years and older |  | Tobacco is the leading preventable cause of cancer and heart disease; part of CBAC. | [41][37] |
 | Disability | More details |  | Disabled people need home visits and certificates for benefits. | [33] |
 
@@ -286,6 +291,18 @@ Places where people gather spread infections fast and are good places for health
 
 Problems to tick: Stagnant water / containers; Garbage; No toilet.
 
+### 🏕 Health camp / outreach session
+
+Camps screen many people in one day; linking each attendee to their own record means results reach the home visit and nothing is repeated. [37][33][5]
+
+| Question | Shown | Prefill | Why it is asked (public-health relevance) | Refs |
+|---|---|---|---|---|
+| Kind of camp | Vital |  | The kind of camp sets which screenings and referrals to expect. | [37][33] |
+| Camp date | Vital |  | Results are dated to the camp. | [5] |
+| Organised by | Vital |  | Who to ask for missing results or referral slips. | [5] |
+
+Problems to tick: No privacy for examination; No referral slips given; No safe drinking water.
+
 ### 📍 Other
 
 Anything else of public-health interest. [6]
@@ -357,20 +374,56 @@ Check for newer editions before use.
 57. World Health Organization. Guideline: sugars intake for adults and children. Geneva: WHO; 2015.
 58. Food Safety and Standards Authority of India. Food Safety and Standards (Prohibition and Restrictions on Sales) Regulations 2011, reg. 2.3.15: used cooking oil with Total Polar Compounds over 25% shall not be used; trans fat in oils and fats limited to 2% from January 2022. https://fssai.gov.in
 59. Verdonschot PFM, Besse-Lototskaya AA. Flight distance of mosquitoes (Culicidae): a metadata analysis to support the management of barrier zones around rewetted and newly constructed wetlands. Limnologica. 2014;45:69-79.
-60. Wilson JMG, Jungner G. Principles and practice of screening for disease. Public Health Papers No. 34. Geneva: WHO; 1968.
-61. MoHFW. Operational Guidelines: National Programme for Prevention and Control of Non-Communicable Diseases (2023-2030). New Delhi: MoHFW; 2023. (Population-based screening of people 30+ for hypertension, diabetes and oral, breast and cervical cancer.)
-62. MoHFW. Anemia Mukt Bharat: Intensified National Iron Plus Initiative, Operational Guidelines. New Delhi: MoHFW; 2018.
-63. MoHFW. National Programme for Control of Blindness and Visual Impairment (NPCBVI): school eye screening, free spectacles and cataract surgery.
-64. Central Leprosy Division, MoHFW. National Leprosy Eradication Programme: Leprosy Case Detection Campaign (LCDC) guidelines.
-65. MoHFW. National Programme for Health Care of the Elderly (NPHCE): operational guidelines. New Delhi: MoHFW; 2011.
-66. MoHFW / Ministry of Tribal Affairs. National Sickle Cell Anaemia Elimination Mission (launched 2023): screening of people aged 0-40 years in affected tribal areas.
-67. Ministry of Jal Shakti. Drinking Water Quality Monitoring and Surveillance Framework (Jal Jeevan Mission), 2021: field test kits and H2S vials used by trained women in each village.
-68. Bradley KA, DeBenedetti AF, Volk RJ, Williams EC, Frank D, Kivlahan DR. AUDIT-C as a brief screen for alcohol misuse in primary care. Alcohol Clin Exp Res. 2007;31(7):1208-1217. (Cut-offs: 4 or more in men, 3 or more in women.)
-69. Bush K, Kivlahan DR, McDonell MB, Fihn SD, Bradley KA. The AUDIT alcohol consumption questions (AUDIT-C). Arch Intern Med. 1998;158(16):1789-1795.
-70. Babor TF, Higgins-Biddle JC, Saunders JB, Monteiro MG. AUDIT: the Alcohol Use Disorders Identification Test, guidelines for use in primary care. 2nd ed. Geneva: WHO; 2001.
-71. WHO ASSIST Working Group. The Alcohol, Smoking and Substance Involvement Screening Test (ASSIST): manual for use in primary care. Geneva: WHO; 2010.
-72. Kroenke K, Spitzer RL, Williams JB. The Patient Health Questionnaire-2: validity of a two-item depression screener. Med Care. 2003;41(11):1284-1292.
-73. Heatherton TF, Kozlowski LT, Frecker RC, Rickert W, Robinson J. Measuring the heaviness of smoking. Br J Addict. 1989;84(7):791-799.
-74. MoHFW. National Tobacco Control Programme: tobacco cessation centres and the national quit-line (1800-112-356).
-75. MoHFW. Tele-MANAS: national tele-mental health programme, toll-free 14416.
-76. Central TB Division, MoHFW. National Strategic Plan for Tuberculosis Elimination 2017-2025 and NTEP technical and operational guidelines (presumptive TB: cough 2 weeks or more).
+60. The Occupational Safety, Health and Working Conditions Code, 2020 (Act No. 37 of 2020). Gazette of India, 29 September 2020; in force from 21 November 2025. https://prsindia.org
+61. Ministry of Labour and Employment. Occupational Safety, Health and Working Conditions (Central) Rules, 2026. G.S.R. 345(E), 8 May 2026 (apply where the Centre is the appropriate government: mines, docks and others; factories and most workplaces follow state rules).
+62. The Code on Social Security, 2020 (Act No. 36 of 2020): employees' compensation for injury and occupational disease.
+63. The Employees' State Insurance Act, 1948 (now within the Code on Social Security, 2020): medical care and benefits for insured workers through ESI dispensaries and hospitals.
+64. International Labour Office. Guidelines on occupational safety and health management systems (ILO-OSH 2001). Geneva: ILO; 2001.
+65. International Labour Office. Guidelines for the use of the ILO International Classification of Radiographs of Pneumoconioses. Revised edition 2022. Geneva: ILO; 2022.
+66. International Labour Office. Working on a warmer planet: the impact of heat stress on labour productivity and decent work. Geneva: ILO; 2019.
+67. Blanc PD, Annesi-Maesano I, Balmes JR, et al. The occupational burden of nonmalignant respiratory diseases: an official American Thoracic Society and European Respiratory Society statement. Am J Respir Crit Care Med. 2019;199(11):1312-1334.
+68. World Health Organization. World report on hearing. Geneva: WHO; 2021.
+69. World Health Organization. WHO guideline for the clinical management of exposure to lead. Geneva: WHO; 2021.
+70. FAO and WHO. The International Code of Conduct on Pesticide Management. Rome: FAO; 2014.
+71. The Insecticides Rules, 1971, rule 37: medical examination (including cholinesterase) of workers manufacturing or handling insecticides.
+72. The Child and Adolescent Labour (Prohibition and Regulation) Act, 1986 (amended 2016). Childline 1098.
+73. World Health Organization. Vaccination Coverage Cluster Surveys: Reference Manual. Geneva: WHO; 2018.
+74. MacDonald NE; SAGE Working Group on Vaccine Hesitancy. Vaccine hesitancy: definition, scope and determinants. Vaccine. 2015;33(34):4161-4164.
+75. MoHFW. Handbook for Vaccine and Cold Chain Handlers. 2nd ed. New Delhi: MoHFW; 2016.
+76. MoHFW. Adverse Events Following Immunization (AEFI): Surveillance and Response Operational Guidelines. New Delhi: MoHFW; 2015.
+77. World Health Organization, FAO, OIE. Anthrax in humans and animals. 4th ed. Geneva: WHO; 2008.
+78. Department of Animal Husbandry and Dairying, Government of India. Action Plan for Prevention, Control and Containment of Avian Influenza (revised 2021): 1 km infected zone, 10 km surveillance zone.
+79. Department of Animal Husbandry and Dairying, Government of India. National Animal Disease Control Programme (NADCP) for Foot and Mouth Disease and Brucellosis, 2019.
+80. MoHFW and Ministry of Fisheries, Animal Husbandry and Dairying, Government of India. National Action Plan for Dog Mediated Rabies Elimination from India by 2030 (NAPRE), 2021.
+81. Ministry of Fisheries, Animal Husbandry and Dairying, Government of India. Animal Birth Control Rules, 2023 (Prevention of Cruelty to Animals Act, 1960).
+82. Food Safety and Standards Authority of India. FSS (Licensing and Registration of Food Businesses) Regulations 2011, Schedule 4, Part IV: hygienic and sanitary practices for slaughter houses and meat processing.
+83. Food Safety and Standards Authority of India. FSS (Prohibition and Restrictions on Sales) Regulations 2011, reg. 2.3.5: sale of fruit artificially ripened with calcium carbide (acetylene gas) is prohibited.
+84. National Payments Corporation of India. UPI Linking Specifications (upi://pay deep link and QR format). https://www.npci.org.in
+85. Longvah T, Ananthan R, Bhaskarachary K, Venkaiah K. Indian Food Composition Tables 2017. Hyderabad: ICMR-National Institute of Nutrition; 2017.
+86. ICMR-National Institute of Nutrition. Nutrient Requirements for Indians: Recommended Dietary Allowances and Estimated Average Requirements. Hyderabad: ICMR-NIN; 2020.
+87. FAO. The State of Food and Agriculture 2019: Moving forward on food loss and waste reduction. Rome: FAO; 2019.
+88. Boushey CJ, Spoden M, Zhu FM, Delp EJ, Kerr DA. New mobile methods for dietary assessment: review of image-assisted and image-based dietary assessment methods. Proc Nutr Soc. 2017;76(3):283-294.
+89. National Health Authority. Ayushman Bharat Digital Mission (ABDM): ABHA number and health records linking. https://abdm.gov.in
+90. MoHFW. Reproductive and Child Health (RCH) portal and the Mother and Child Protection (MCP) card. https://rch.nhm.gov.in
+91. Ministry of Education. UDISE+ (Unified District Information System for Education Plus) and the Permanent Education Number (PEN). https://udiseplus.gov.in
+92. Ministry of Labour and Employment. e-Shram: national database of unorganised workers (2021). https://eshram.gov.in
+93. National Health Mission, MoHFW. Operational Guidelines for the Free Drugs Service Initiative. New Delhi: MoHFW; 2015 (with the Drugs and Vaccines Distribution Management System, DVDMS).
+94. USAID | DELIVER PROJECT. The Logistics Handbook: A Practical Guide for the Supply Chain Management of Health Commodities. 2nd ed. Arlington, VA: USAID; 2011.
+95. MoHFW. National Deworming Day: operational guidelines (biannual albendazole for children and adolescents 1-19 years).
+96. Wilson JMG, Jungner G. Principles and practice of screening for disease. Public Health Papers No. 34. Geneva: WHO; 1968.
+97. MoHFW. Operational Guidelines: National Programme for Prevention and Control of Non-Communicable Diseases (2023-2030). New Delhi: MoHFW; 2023. (Population-based screening of people 30+ for hypertension, diabetes and oral, breast and cervical cancer.)
+98. MoHFW. Anemia Mukt Bharat: Intensified National Iron Plus Initiative, Operational Guidelines. New Delhi: MoHFW; 2018.
+99. MoHFW. National Programme for Control of Blindness and Visual Impairment (NPCBVI): school eye screening, free spectacles and cataract surgery.
+100. Central Leprosy Division, MoHFW. National Leprosy Eradication Programme: Leprosy Case Detection Campaign (LCDC) guidelines.
+101. MoHFW. National Programme for Health Care of the Elderly (NPHCE): operational guidelines. New Delhi: MoHFW; 2011.
+102. MoHFW / Ministry of Tribal Affairs. National Sickle Cell Anaemia Elimination Mission (launched 2023): screening of people aged 0-40 years in affected tribal areas.
+103. Ministry of Jal Shakti. Drinking Water Quality Monitoring and Surveillance Framework (Jal Jeevan Mission), 2021: field test kits and H2S vials used by trained women in each village.
+104. Bradley KA, DeBenedetti AF, Volk RJ, Williams EC, Frank D, Kivlahan DR. AUDIT-C as a brief screen for alcohol misuse in primary care. Alcohol Clin Exp Res. 2007;31(7):1208-1217. (Cut-offs: 4 or more in men, 3 or more in women.)
+105. Bush K, Kivlahan DR, McDonell MB, Fihn SD, Bradley KA. The AUDIT alcohol consumption questions (AUDIT-C). Arch Intern Med. 1998;158(16):1789-1795.
+106. Babor TF, Higgins-Biddle JC, Saunders JB, Monteiro MG. AUDIT: the Alcohol Use Disorders Identification Test, guidelines for use in primary care. 2nd ed. Geneva: WHO; 2001.
+107. WHO ASSIST Working Group. The Alcohol, Smoking and Substance Involvement Screening Test (ASSIST): manual for use in primary care. Geneva: WHO; 2010.
+108. Kroenke K, Spitzer RL, Williams JB. The Patient Health Questionnaire-2: validity of a two-item depression screener. Med Care. 2003;41(11):1284-1292.
+109. Heatherton TF, Kozlowski LT, Frecker RC, Rickert W, Robinson J. Measuring the heaviness of smoking. Br J Addict. 1989;84(7):791-799.
+110. MoHFW. National Tobacco Control Programme: tobacco cessation centres and the national quit-line (1800-112-356).
+111. MoHFW. Tele-MANAS: national tele-mental health programme, toll-free 14416.
+112. Central TB Division, MoHFW. National Strategic Plan for Tuberculosis Elimination 2017-2025 and NTEP technical and operational guidelines (presumptive TB: cough 2 weeks or more).

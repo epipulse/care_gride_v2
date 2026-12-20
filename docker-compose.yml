@@ -1,0 +1,25 @@
+# Run on the NAS (Synology Container Manager, QNAP Container Station, TrueNAS, or any Docker host):
+#   1. copy .env.example to .env and fill it in
+#   2. docker compose up -d                      (sync server on the local network only)
+#   3. docker compose --profile tunnel up -d     (also reachable from the field through Cloudflare Tunnel)
+# Data stays in ./caregrid-data on the NAS (put it in a shared folder with NAS snapshots on).
+services:
+  caregrid:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATA_DIR=/data
+    volumes:
+      - ./caregrid-data:/data
+    ports:
+      - "8790:8790"        # local network: http://<nas-ip>:8790
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caregrid

@@ -5,3 +5,4 @@ data/
 .DS_Store
 android/app/build/
 # www/vendor is committed on purpose so "npm start" works right after cloning.
+caregrid-data/

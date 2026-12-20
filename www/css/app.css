@@ -82,3 +82,21 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 @media print{.top,.tabs,.btn,.crumbs{display:none!important}}
 .leaflet-tooltip.mlabel{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;font-size:11px;padding:0}.leaflet-tooltip.mlabel:before{display:none}
 textarea{min-height:140px;font-family:ui-monospace,monospace;font-size:14px}
+
+/* QR cards, registers, responses */
+.qrsheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.qrcard{display:flex;gap:8px;align-items:center;border:1px dashed #999;border-radius:8px;padding:8px;background:#fff;color:#111;break-inside:avoid}
+.qrcard svg{width:96px;height:96px;flex:none}.qrcard small{display:block;color:#333}.qrcard .cg{color:#777;font-size:.7rem}.qrcard.family{border-style:solid}
+table.reg th{text-align:left;font-size:.8rem;white-space:nowrap}table.reg td{font-size:.85rem;vertical-align:top}
+td.f-warn{background:rgba(224,122,16,.15)}td.f-red{background:rgba(180,35,24,.18)}
+ul.steps{list-style:none;padding-left:0;margin:.4rem 0}ul.steps li{margin:.15rem 0}ul.steps li.done{opacity:.7}
+@media print{.noprint{display:none!important}.qrsheet{grid-template-columns:repeat(3,1fr)}body{background:#fff}}
+
+/* family / shop / department phones */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--r);text-decoration:none;color:inherit;background:var(--card)}
+.tile span{font-size:28px}.tile small{color:var(--mute);font-size:13px}.tile:hover,.tile:focus{border-color:var(--brand)}
+.thumb{max-width:160px;max-height:120px;border-radius:10px;display:block;margin-top:6px}
+.cam{width:100%;max-width:320px;border-radius:12px;background:#000}
+.poster{align-items:center;text-align:center}.poster .grade{font-size:32px;font-weight:800;margin:0}.poster .gA{color:var(--green)}.poster .gB{color:var(--amber)}.poster .gC{color:var(--red)}
+@media print{header,nav,.noprint,#toast{display:none!important}.poster{border:3px solid #000}}

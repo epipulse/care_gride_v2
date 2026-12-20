@@ -1,0 +1,15 @@
+name: Feature or form request
+description: A new form, checklist, site type, screen or report
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs it and why
+      description: Which team (field staff, volunteer, supervisor, family, shop, department, doctor / ANM) and what decision it helps.
+    validations: {required: true}
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference / guideline
+      description: National programme, WHO, ICMR or FSSAI document the questions or thresholds come from.

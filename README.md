@@ -1,5 +1,7 @@
 # CareGrid v2: grid-based community health and environmental surveillance
 
+[![Test](https://github.com/epipulse/care_gride_v2/actions/workflows/test.yml/badge.svg)](https://github.com/epipulse/care_gride_v2/actions/workflows/test.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 CareGrid divides a field area into **grids of 50-100 houses**. Each grid has a GPS centre, one field staff member and a volunteer.
 For each grid the app maps:
 - **Houses**, with their housing environment.
@@ -60,6 +62,34 @@ See **docs/ASSESSMENTS.md**. In short:
 - **Mosquitoes:** breeding sites carry their mosquito type and a log of interventions. The map has flight-range rings, a mosquito risk heat map, and lists houses in range.
 - **Government data:** a list of sources, CSV import with column matching, and request letters.
 - **Camera / drone and AI ideas:** see docs/AI.md section 5.
+
+## Workplaces, Anganwadi, immunisation, one person in many places
+
+- **Workplaces (OSH Code 2020, VGDF):** an OSH checklist scored only on the provisions that apply to the workplace's size; an industrial hygiene walk-through; and a worker exposure history for pre-placement and periodic exams. Exposures (vapours, gases, dusts, fumes, noise, heat, lead, pesticides) decide the tests: ILO chest X-ray, spirometry, audiometry, blood lead, cholinesterase. Each test points to the nearest facility that does it.
+- **Anganwadi checklist, immunisation session-site practices, reasons for missed vaccines (WHO 3 Cs), and a grid vaccination coverage survey.**
+- **One person, many settings:** one record linked to their house, workplace, school and Anganwadi. Search before adding; "house not known yet" records; a merge for duplicates; forms record where they were done; each place is linked to its health facility.
+
+Details: [docs/ASSESSMENTS.md](docs/ASSESSMENTS.md) sections 8-10.
+
+## Identification, field response, medicines, teams, records, site types, storage
+
+- **QR health cards** (no personal data in the QR), scanning, and ID numbers people already carry (MCP / RCH, ABHA, PEN, e-Shram, ESI). No Aadhaar numbers and no biometrics.
+- **Location-based field response:** a breeding site with larvae or a case sets up a ring of houses and people, with steps that tick themselves from what is recorded and the supplies needed.
+- **Medicines and supplies:** a store tree from district to volunteer kit, batch and expiry (first-expiry-first-out), min-max indents, redistribution, and medicines given linked to people and sites.
+- **Teams and kits:** enumerator, environment surveillance, occupational hygiene, screening camp and response teams. The **manager plan** turns what is due into team-days and supplies, then a shortfall against stock.
+- **Health records:** a printable person record, plus school, Anganwadi and worker registers. The employer copy of the worker register shows fitness only.
+- **Open-ended site types:** add garbage bins, ration shops, toilets or anything else, with your own fields, distances from houses and dashboards.
+- **Storage:** an NAS with Docker and Cloudflare Tunnel, daily snapshots, and free Firebase as a relay for photos only.
+
+- **One Health:** household animals and where they are kept, free-roaming animal counts (dogs, monkeys, rats, birds), animal bite follow-up, and alerts for bird and livestock deaths.
+- **Food:** every kind of food seller (grocery, vegetable and fruit vendors, meat / chicken / fish, milk booths, restaurants and hotels, cloud kitchens, street tiffin and tea stalls, bakeries) with FSSAI hygiene checklists, prices and menus. When a seller does not record a sale, the family records what it paid for, as an item list or a photo of the bill or food that the local AI reads. Shops record sales by scanning the family card, with a UPI QR for the bill. Mothers log purchases, stock checks and meal photos. Family energy, protein and dietary diversity come from food actually eaten, and a local AI suggests food groups from photos.
+- **Family, shop and department phones (same app):** families ask for services, report problems and map places with the enumerator's questions, and order groceries; shops join themselves and get a price list, orders, credit book, sales totals and a hygiene-grade poster; municipal, veterinary and water-supply staff see checked problems and mark them fixed with a photo. Volunteers check everything in an inbox (except grocery orders, which go straight to shops). Each phone has its own token and sees only its own records.
+- **Reminders, points and gifts:** medicine, visit, vaccine and refill reminders as phone notifications (like Dawai Dost); points and levels for checked reports, neighbourhood births, deaths, sickness and dog bites, meal photos and stock checks; useful health gifts at each level, handed over by the volunteer.
+- **Doctor / ANM link:** field workers ask the sub-centre, PHC or hospital about a person and get advice, a date and follow-ups back. Doctors and ANMs use the same app in clinic mode and can ask the field team to visit a patient at home.
+- **NAS admin page** (`/admin/`): server health, disk, phones and tokens, join requests, local AI (Ollama) for meal and problem photos, backups and logs.
+- **People met at a school, workplace, Anganwadi or camp** before the house visit are listed on matching house pages, and get their HDSS ID when added to a family.
+
+Details: [docs/OPERATIONS.md](docs/OPERATIONS.md) and [docs/STORAGE.md](docs/STORAGE.md).
 
 ## Project layout
 

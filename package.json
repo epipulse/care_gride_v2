@@ -5,7 +5,9 @@
   "description": "CareGrid: offline-first grid-based community health and environmental surveillance app. Android (Capacitor), web and server from one codebase.",
   "license": "MIT",
   "type": "commonjs",
-  "engines": {"node": ">=20"},
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
@@ -23,10 +25,13 @@
     "@capacitor/core": "^7.4.0",
     "@capacitor/filesystem": "^7.1.0",
     "@capacitor/geolocation": "^7.1.0",
+    "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/share": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.0",
-    "leaflet": "^1.9.4"
+    "jsqr": "^1.4.0",
+    "leaflet": "^1.9.4",
+    "qrcode-generator": "^1.4.4"
   }
 }

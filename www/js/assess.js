@@ -512,7 +512,7 @@
     on = on || core.today();
     const done = (responses || []).filter((r) => r.formId === 'screening');
     return SCREENINGS.filter((t) => t.id !== 'water').map((t) => {
-      const elig = people.filter((p) => { const c = personCtx(p, on); c.pregnant = surv.isPregnant(p, on); return c.ageDays >= 0 && t.eligible(c, grid); });
+      const elig = people.filter((p) => { const c = Object.assign(personCtx(p, on), extraCtx(p, responses)); c.pregnant = surv.isPregnant(p, on); return c.ageDays >= 0 && t.eligible(c, grid); });
       const last = (pid) => done.filter((r) => r.targetId === pid && r.values && r.values.test === t.id).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
       let screened = 0, positive = 0;
       const due = [];
@@ -528,13 +528,16 @@
   /** Which screenings a person is due for now. */
   function screeningsDue(p, responses, grid, on) {
     on = on || core.today();
-    const c = personCtx(p, on); c.pregnant = surv.isPregnant(p, on);
+    const c = Object.assign(personCtx(p, on), extraCtx(p, responses)); c.pregnant = surv.isPregnant(p, on);
     if (c.ageDays < 0) return [];
     return SCREENINGS.filter((t) => t.id !== 'water' && t.eligible(c, grid)).map((t) => {
       const l = (responses || []).filter((r) => r.formId === 'screening' && r.targetId === p.id && r.values && r.values.test === t.id).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
       return {test: t, last: l || null, isDue: !l || (t.interval > 0 && core.daysBetween(l.date, on) >= t.interval)};
     });
   }
+  /** Other modules add person facts (e.g. work exposures) used by screening eligibility: (person, responses) => {...}. */
+  const CTX_HOOKS = [];
+  const extraCtx = (p, responses) => Object.assign({}, ...CTX_HOOKS.map((h) => h(p, responses)));
   const SCREEN_RESULTS = ['Normal', 'Abnormal: referred', 'Abnormal: already on treatment', 'Refused'];
 
   /* ---------- grid environment rolled up from house records and house checklists ----------
@@ -585,6 +588,6 @@
     return {n, values, stats};
   }
 
-  return {envFromHouses, SCREENINGS, SCREEN_RESULTS, screeningPlan, screeningsDue, ENV_ITEMS, BEHAV, MDDW, IYCF8, HDDS12, OILS, AUDIT1, AUDIT2, AUDIT3, PHQ, NOISE_LIMITS, PM25_AQI, PROTOCOL, FORMS, library, findForm, parseCustom, personCtx, suggest, cbacScore,
+  return {CTX_HOOKS, envFromHouses, SCREENINGS, SCREEN_RESULTS, screeningPlan, screeningsDue, ENV_ITEMS, BEHAV, MDDW, IYCF8, HDDS12, OILS, AUDIT1, AUDIT2, AUDIT3, PHQ, NOISE_LIMITS, PM25_AQI, PROTOCOL, FORMS, library, findForm, parseCustom, personCtx, suggest, cbacScore,
     heatIndexC, heatBand, classifyMeasure, measureInterval, houseRisk, gridScore, schoolPlan, scoreActions, latest};
 });

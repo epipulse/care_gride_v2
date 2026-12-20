@@ -8,7 +8,7 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else { root.CG = root.CG || {}; root.CG.store = api; }
 })(typeof window !== 'undefined' ? window : globalThis, function (root) {
   'use strict';
-  const COLLECTIONS = ['staff', 'grids', 'envs', 'buildings', 'houses', 'families', 'people', 'places', 'facilities', 'events', 'visits', 'tasks', 'decisions', 'responses', 'formdefs', 'govdata'];
+  const COLLECTIONS = ['staff', 'grids', 'envs', 'buildings', 'houses', 'families', 'people', 'places', 'facilities', 'events', 'visits', 'tasks', 'decisions', 'responses', 'formdefs', 'govdata', 'links', 'stores', 'stockmoves', 'placetypes', 'animals', 'purchases', 'pantry', 'meals', 'requests', 'reports', 'orders', 'catalog', 'shopinfo', 'shopgrade', 'credit', 'joins', 'reminders', 'rewards', 'config', 'consults', 'messages'];
   const VER = 1;
 
   function idbBackend(DB) {

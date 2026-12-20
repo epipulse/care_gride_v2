@@ -33,17 +33,18 @@
     return r.json();
   }
 
-  /** One sync round. Returns {sent, received}. */
+  /** One sync round. Returns {sent, received}. cfg.only = collections this phone may send (family / shop / department phones); cfg.receive = collections it keeps from what the server sends back (the server already sends only that phone's own records). */
   async function run(store, cfg) {
     if (!cfg || cfg.mode !== 'http' || !cfg.url) throw Object.assign(new Error('Sync is not set up.'), {code: 'off'});
     const pend = await store.pending();
     // Send only the latest version of each record.
     const latest = new Map();
-    for (const c of pend) latest.set(c.id, c.record);
+    for (const c of pend) if (!cfg.only || cfg.only.includes(c.record && c.record.col)) latest.set(c.id, c.record);
     const since = (await store.getMeta('cursor')) || 0;
     const res = await http(cfg, {device: store.device, since, changes: [...latest.values()]});
     await store.markSent(pend.map((c) => c.seq));
-    const received = await store.merge(res.records || []);
+    const got = (res.records || []).filter((r) => !cfg.only || (cfg.receive || []).includes(r.col));
+    const received = got.length ? await store.merge(got) : 0;
     await store.setMeta('cursor', res.cursor || since);
     await store.setMeta('lastSync', new Date().toISOString());
     return {sent: latest.size, received};

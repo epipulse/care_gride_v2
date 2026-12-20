@@ -138,7 +138,7 @@
   const levelOf = (id) => FACILITY_LEVELS.find((l) => l.id === id) || {id, label: id, rank: 9};
   const SERVICES = ['ANC', 'Delivery 24x7', 'C-section', 'Newborn care (SNCU / NBSU)', 'Immunisation', 'NCD screening and drugs',
     'TB testing (NAAT)', 'TB treatment', 'Malaria / dengue test', 'Lab', 'X-ray', 'Emergency 24x7', 'Ambulance (108)',
-    'Anti-rabies vaccine', 'Anti-snake venom', 'Dental', 'Mental health', 'DEIC (child development)', 'Specialist OPD', 'Blood bank', 'Free medicines'];
+    'Anti-rabies vaccine', 'Anti-snake venom', 'Dental', 'Mental health', 'DEIC (child development)', 'Specialist OPD', 'Blood bank', 'Free medicines', 'Spirometry (PFT)', 'Audiometry', 'Occupational health clinic', 'ESI dispensary / hospital'];
   /** Nearest facility that offers a service (or any facility if service is empty). */
   function nearestFacility(point, facilities, service) {
     const ok = (facilities || []).filter((f) => hasPoint(f) && (!service || (f.services || []).includes(service)));

@@ -212,3 +212,162 @@ Sources:
 - **Tags:** every record keeps its source and import date. Imported places are marked "needs visit" until checked on the ground.
 
 Other files (village amenities, scheme lists) can be kept as **reference tables** and exported again. Access types were checked in December 2026; portals change, so check them again before relying on them.
+
+## 8. Workplaces and occupational health (OSH Code, VGDF)
+
+Code: `www/js/work.js`. VGDF means vapours, gases, dusts and fumes: the exposure grouping used in occupational lung studies (Blanc 2019, ATS/ERS).
+
+**Legal basis.** The figures below come from reading two texts:
+
+- the Occupational Safety, Health and Working Conditions Code, 2020 (Act 37 of 2020; in force since 21 Nov 2025);
+- the OSH (Central) Rules, 2026 (G.S.R. 345(E), 8 May 2026).
+
+The Central Rules apply where the Centre is the "appropriate government": mines, docks, construction and central establishments. **Factories, shops and most workplaces follow state OSH rules**, which can add duties, so check your state's rules.
+
+| Provision in the checklist | Applies from | Source |
+|---|---|---|
+| Drinking water, ventilation, lighting, dust and fume control, separate latrines (men, women, transgender) | any size | s.23 |
+| First-aid boxes | any size | s.24(1) |
+| Appointment letter | any size | s.6(1)(f) |
+| Free annual health examination | prescribed classes (Central Rules: construction and dock workers aged 40+; mines: before employment and yearly) | s.6(1)(c), r.5, r.109 |
+| No charge to workers for safety measures (PPE) | any size | s.6(1)(g) |
+| Creche; rest or lunch room | more than 50 workers | s.24(3), s.24(2) |
+| Canteen | 100+ (including contract labour) | s.24(1), r.53 |
+| Welfare officer | 250+ | s.24(2) |
+| Safety officer | 500+; 250+ for a hazardous process | s.22(2) |
+| Safety committee | 500+ | Central Rules r.14 |
+| Ambulance room | more than 500 | s.24(2) |
+
+The Code's own scope thresholds are:
+
+- establishment: 10+ workers;
+- factory: 20+ with power or 40+ without;
+- contract labour: 50+;
+- inter-state migrant workers: 10+.
+
+Smaller units are still checked, because the health risk does not depend on size.
+
+**Notifiable diseases.** The Third Schedule has 29 entries. Examples:
+
+- silicosis, asbestosis, byssinosis and coal miners' pneumoconiosis;
+- noise-induced hearing loss;
+- lead, manganese, mercury and benzene poisoning;
+- contact dermatitis and occupational cancer.
+
+Under s.12, a doctor who sees a case must report it to the Chief Inspector-cum-Facilitator, and the employer must notify it too. Pesticide poisoning is not listed by name. Compensation for occupational disease now sits under the Code on Social Security, 2020.
+
+**Forms.**
+
+| Form | Target | What it gives |
+|---|---|---|
+| Workplace safety and health (OSH Code) | Workplace | Gap % over the provisions that apply to its size and hazard; exposure level; child labour; actions (owner, labour department, dust control, workers' screening, heat plan) |
+| Industrial hygiene walk-through | Workplace | Task-by-task hazards; noise dB(A) (85 = action level); PM2.5; heat index; lux; control level on the hierarchy (elimination → substitution → engineering → administrative → PPE); safety problems |
+| Work and exposure history (VGDF) | Person 14+ | Purpose (routine / **pre-placement** / periodic / after illness); job; years; 18 exposures; protection; symptoms (chronic cough, mMRC breathlessness, wheeze better off work, hearing, skin); tests needed, with the nearest facility that does each |
+
+**Pre-placement (pre-recruitment).** The baseline examination follows Form VIII of the Central Rules:
+
+- history and examination, BMI and waist, vision and colour vision, BP;
+- CBC, sugar, SpO2, kidney and liver tests;
+- chest X-ray and ECG;
+- a TB symptom screen and tetanus status.
+
+Exposure-specific baselines are added on top:
+
+| Exposure | Baseline test(s) |
+|---|---|
+| Silica, coal, asbestos, brick kiln | ILO chest X-ray and spirometry |
+| Noise | Audiometry |
+| Lead | Blood lead |
+| Pesticides (Insecticides Rules r.37) | Cholinesterase |
+| Benzene and solvents | CBC and LFT |
+| Heat | Kidney function |
+
+A baseline makes later damage measurable and lets the worker be placed safely.
+
+**Periodic tests and screening.**
+
+| Test | Repeat | Who | Screening list |
+|---|---|---|---|
+| Spirometry | yearly | anyone VGDF-exposed or with symptoms | yes |
+| Chest X-ray with ILO reading | every 3 years | fibrogenic dust for 3+ years | yes |
+| Audiometry | yearly | noise-exposed | yes |
+| Blood lead, cholinesterase | 6-monthly | lead or pesticide exposure | no |
+
+The person's latest exposure answers feed screening eligibility through `assess.CTX_HOOKS`.
+
+The grid "Scores & screening" tab shows workplaces, workers, VGDF-exposed people, people with symptoms and pre-placement checks. When 10+ exposed workers or 5+ with symptoms are found, it suggests an occupational lung screening camp.
+
+## 9. Anganwadi, immunisation practices and coverage survey
+
+Code: `www/js/programs.js`.
+
+**Anganwadi centre checklist.** Follows Saksham Anganwadi and Poshan 2.0, and is repeated every 90 days. It records:
+
+- attendance;
+- 6 infrastructure items, 8 equipment items and 6 services;
+- 9 practice problems (hand-washing, covered food, fortified rice and salt, menu, quality, stored water, records, AWW or helper absent);
+- SAM/MAM count.
+
+It produces a gap % and actions: CDPO requests, a growth-monitoring day, a VHSND date, a hygiene demonstration, and water/toilet convergence.
+
+**Immunisation session site practices.** Observes one session against 16 UIP standards. The safety-critical ones are:
+
+- vaccine carrier with ice packs;
+- no frozen vaccine;
+- VVM usable;
+- reconstituted vaccines discarded on time;
+- AD syringes only;
+- AEFI kit with adrenaline.
+
+Other standards include the open-vial policy, hub cutter, waste segregation, due list, the four key messages, 30-minute observation, and MCP card and U-WIN entry. Any safety-critical miss makes the result high and triggers same-day feedback. Session completion below 80% prompts mobilisation.
+
+**Reasons for missed vaccines.** For a child under 5 with an overdue or missed dose. The reasons are grouped by the WHO SAGE "3 Cs" (confidence, complacency, convenience), and each group leads to its own fix:
+
+| Group | Fix |
+|---|---|
+| Confidence | Counselling the decision-maker |
+| Complacency | Schedule and reminders |
+| Convenience | Session regularity, stock and timing |
+
+A refusal triggers a home visit by the ANM or MO.
+
+**Vaccination coverage survey.** Calculated from every child's vaccine record, using WHO coverage-survey indicators:
+
+- children 12–23 months: BCG, Penta-1, Penta-3, MR-1 and fully immunised;
+- Penta-1 to Penta-3 drop-out (an alert above 10%);
+- MR-2 at 24–35 months;
+- zero-dose children;
+- % of records taken from a card rather than recall;
+- the commonest reasons for missed doses.
+
+## 10. One person, many settings (home, workplace, school, Anganwadi)
+
+Code: `www/js/links.js`. The same person can be met at home, at work, at school and at the Anganwadi. The rules:
+
+1. **One person record.** Settings are *links* (person ↔ place, with a role and the ID used there), never copies. A worker's link stores the employee, e-Shram or ESI number; a student's stores class and roll number; an Anganwadi child's stores the Poshan Tracker or MCP number. Links are ended, not deleted, so history is kept.
+2. **Search before adding.** "Add / find a person" on a workplace, school or Anganwadi page searches everyone by:
+   - name, folding spelling variants: Lakshmi/Laxmi, Sreenivas/Srinivas, initials, titles and word order;
+   - age within a tolerance;
+   - sex (a different sex rules a match out);
+   - phone;
+   - father/mother/husband name.
+
+   Every word of the name must match, so a shared surname alone is not a match.
+3. **Not found → "house not known yet".** The person is created without a house and appears on the place's roster with a warning. When the house visit later enters them, "Possibly the same person" appears on both records. **Merge** then:
+   - keeps the record with a house;
+   - fills blanks;
+   - combines vaccines (earliest date), growth and conditions;
+   - moves every form, screening, visit, illness report, task and link;
+   - drops a duplicate link to the same place.
+
+   The other record is marked merged, not deleted.
+4. **Done once, counted everywhere.** Opening a person from a place roster (`#/person/ID?at=PLACE`) records forms, screenings and visits as "done at" that place. They count everywhere: a BP check at the workplace stops the house visit from asking again, and the person's page lists checks by setting.
+5. **Each place has a health facility.** The workplace, school and Anganwadi pages suggest a facility by service, then distance:
+
+   | Place | Facility (in order of preference) |
+   |---|---|
+   | Workplace | Occupational health clinic or ESI, then NCD clinic |
+   | School | DEIC for RBSK referrals, then PHC/sub-centre |
+   | Anganwadi | Sub-centre/AAM running the VHSND |
+
+   A facility is linked with one tap. Add "Spirometry (PFT)", "Audiometry", "Occupational health clinic" and "ESI dispensary / hospital" under facility services, so worker tests point to the right place.
