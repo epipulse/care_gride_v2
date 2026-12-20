@@ -1,19 +1,22 @@
 /* The interactive system map: nodes from roles.js, hover for the role, click for the page, stories animate data flows. */
 (function () {
-  const POS = {server: [500, 330], tunnel: [500, 205], ai: [640, 395], district: [360, 395],
-    field: [185, 175], family: [130, 330], school: [190, 480],
-    animals: [330, 75], dept: [690, 75],
-    vector: [835, 175], shop: [880, 320], drone: [835, 470],
-    opd: [370, 580], pharmacy: [520, 610], lab: [665, 580], nurse: [235, 600]};
+  const POS = {server: [500, 400], tunnel: [500, 300], ai: [595, 470], district: [405, 470],
+    opd: [430, 95], pharmacy: [570, 95], lab: [560, 195], nurse: [440, 195],
+    animals: [810, 260], dogbite: [900, 350],
+    vector: [700, 600], drone: [830, 600], dept: [765, 690],
+    shop: [180, 620], nutrition: [305, 620],
+    field: [100, 255], family: [210, 255], school: [155, 345]};
   const STORIES = [
     {name: '🐕 A dog bite', text: 'A family reports a dog bite → the volunteer checks it → the PHC doctor starts anti-rabies vaccine and the dates become reminders on the family\'s phone → the veterinary / municipal department gets the dog report (without the reporter\'s name).',
-      path: [['family', 'tunnel'], ['tunnel', 'server'], ['server', 'field'], ['field', 'opd'], ['opd', 'pharmacy'], ['opd', 'family'], ['server', 'dept'], ['dept', 'animals']]},
+      path: [['family', 'tunnel'], ['tunnel', 'server'], ['server', 'field'], ['field', 'opd'], ['opd', 'pharmacy'], ['opd', 'family'], ['server', 'dept'], ['dept', 'dogbite'], ['family', 'dogbite']]},
     {name: '🦟 Fever and mosquitoes', text: 'Fever cases rise in the OPD and a malaria RDT is positive → the daily report flags IHIP → the field team inspects the grid for breeding → drone / photo AI suggests sites, workers confirm → the municipal department clears them.',
       path: [['opd', 'lab'], ['lab', 'server'], ['server', 'district'], ['server', 'field'], ['drone', 'ai'], ['ai', 'server'], ['field', 'vector'], ['server', 'dept']]},
     {name: '💊 A prescription', text: 'The doctor prescribes → the pharmacist sees the patient\'s name and prescription, gives it from the earliest-expiring batch and enters the quantity → the family\'s phone sets reminders until the course ends, a refill and a review reminder → the field worker checks adherence at home.',
       path: [['opd', 'server'], ['server', 'pharmacy'], ['pharmacy', 'server'], ['server', 'tunnel'], ['tunnel', 'family'], ['opd', 'field']]},
     {name: '🛒 Food environment', text: 'Shops post what is available and record sales to card holders → families record food bought (list or bill photo) and meal photos → the local AI reads the bills → the team sees diet diversity per grid.',
-      path: [['shop', 'tunnel'], ['family', 'tunnel'], ['tunnel', 'server'], ['server', 'ai'], ['server', 'field']]},
+      path: [['shop', 'tunnel'], ['family', 'nutrition'], ['nutrition', 'tunnel'], ['tunnel', 'server'], ['server', 'ai'], ['server', 'field']]},
+    {name: '🐔 Sick poultry', text: 'A volunteer reports several dead hens in one lane → the veterinary department is told and samples → the field team asks about fever and flu-like illness in those houses → the PHC watches for cases (bird flu is a zoonosis).',
+      path: [['field', 'animals'], ['animals', 'tunnel'], ['tunnel', 'server'], ['server', 'dept'], ['server', 'field'], ['field', 'family'], ['server', 'opd']]},
     {name: '🩹 A dressing', text: 'The nurse dresses a wound with a photo before and after and sets the next date → it shows on the "due" list → if the patient does not come, the field team is asked to check at home.',
       path: [['nurse', 'server'], ['server', 'field'], ['field', 'family']]}
   ];
@@ -21,8 +24,10 @@
   const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   const byId = Object.fromEntries(ROLES.map((r) => [r.id, r]));
   // zones
-  const zones = [['People', 60, 120, 230, 420, '#2563eb'], ['Animals', 250, 25, 160, 110, '#b45309'], ['Environment', 620, 30, 340, 500, '#15803d'], ['Sub-centre / PHC', 180, 535, 560, 115, '#9333ea']];
-  for (const [t, x, y, w, h, c] of zones) { svg.append(el('rect', {x, y, width: w, height: h, rx: 22, fill: c, 'fill-opacity': '.05', stroke: c, 'stroke-opacity': '.35', 'stroke-dasharray': '4 4'})); const tx = el('text', {x: x + 12, y: y + 20, 'font-size': 13, 'font-weight': 700, fill: c}); tx.textContent = t; svg.append(tx); }
+  const zones = [['🩺 Health', 500, 145, 130, '#9333ea'], ['🐄 Animals', 855, 305, 115, '#b45309'], ['🌿 Environment', 765, 640, 130, '#15803d'], ['🥗 Food', 242, 635, 115, '#dc2626'], ['🏘 Community', 155, 300, 125, '#2563eb']];
+  svg.append(el('circle', {cx: 500, cy: 400, r: 135, fill: '#334155', 'fill-opacity': '.04', stroke: '#334155', 'stroke-opacity': '.3', 'stroke-dasharray': '2 5'}));
+  for (const [t, cx, cy, r, c] of zones) { svg.append(el('circle', {cx, cy, r, fill: c, 'fill-opacity': '.07', stroke: c, 'stroke-opacity': '.45', 'stroke-dasharray': '4 4'})); const tx = el('text', {x: cx, y: cy - r - 10, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: c}); tx.textContent = t; svg.append(tx); }
+  { const tx = el('text', {x: 500, y: 555, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#334155'}); tx.textContent = 'Data backbone'; svg.append(tx); }
   // base edges: everything talks to the server (through the tunnel when outside the office)
   const inside = ['ai', 'district', 'tunnel'];
   for (const r of ROLES) { if (r.id === 'server') continue; const [x1, y1] = POS[r.id], [x2, y2] = inside.includes(r.id) ? POS.server : POS.tunnel; svg.append(el('line', {class: 'edge', x1, y1, x2, y2})); }
