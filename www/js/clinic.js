@@ -71,7 +71,7 @@
   const DIAG = [
     ['fever', 'Fever (less than 7 days)'], ['fever_long', 'Fever 7 days or more'], ['fever_rash', 'Fever with rash'], ['diarrhoea', 'Acute diarrhoea'],
     ['dysentery', 'Bloody diarrhoea'], ['ari', 'Cough / cold / ARI'], ['pneumonia', 'Pneumonia / breathing difficulty'], ['jaundice', 'Jaundice'],
-    ['tb_suspect', 'Cough over 2 weeks (TB suspect)'], ['animal_bite', 'Animal / dog bite'], ['snake_bite', 'Snake bite'], ['injury', 'Injury'],
+    ['tb_suspect', 'Cough over 2 weeks (TB suspect)'], ['animal_bite', 'Animal / dog bite'], ['snake_bite', 'Snake bite'], ['scorpion_sting', 'Scorpion sting'], ['injury', 'Injury'],
     ['hypertension', 'Hypertension'], ['diabetes', 'Diabetes'], ['anc', 'Antenatal check-up'], ['pnc', 'Postnatal / newborn'], ['skin', 'Skin'],
     ['eye_ent', 'Eye / ENT'], ['mental', 'Mental health'], ['other', 'Other']
   ];

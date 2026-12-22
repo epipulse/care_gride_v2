@@ -59,7 +59,7 @@
     const ev = [
       {h: 1, syndrome: 'diarrhoea', onset: d(-2)}, {h: 2, syndrome: 'diarrhoea', onset: d(-1)},
       {h: 10, syndrome: 'fever', onset: d(-3), lab: 'Dengue', referredTo: 'Demo PHC', outcome: 'Under treatment'},
-      {h: 13, syndrome: 'dogbite', onset: d(-1)}, {h: 7, syndrome: 'cough2w', onset: d(-20), outcome: 'Under treatment'}
+      {h: 13, syndrome: 'dogbite', onset: d(-1)}, {h: 6, syndrome: 'snakebite', onset: d(0)}, {h: 11, syndrome: 'snakebite', onset: d(-5), outcome: 'Under treatment'}, {h: 4, syndrome: 'scorpion', onset: d(-200), outcome: 'Recovered'}, {h: 7, syndrome: 'cough2w', onset: d(-20), outcome: 'Under treatment'}
     ];
     for (const e of ev) {
       const h = houses[e.h - 1];
@@ -193,6 +193,12 @@
     await spot('Rats at the canal dump', -0.0021, 0.0004, {species: 'Rats / bandicoots', count: 8, dead: 0, behaviour: ['Normal'], food: ['Garbage']});
     const bitten = people.find((x) => x.houseId === H(13).id);
     await resp('animal_bite', 'person', bitten, {date: d(-1), animal: 'Dog', owner: 'Stray / street', category: 'III: bite or scratch through the skin, lick on broken skin or mouth / eyes, any bat contact', washed: 'Briefly', prior: 'No', route: 'Intradermal (4 visits: days 0, 3, 7, 28)', doses: 1, rig: 'Not given', animalOutcome: 'Not known / ran away'}, {}, d(-1));
+    const snakebit = people.find((x) => x.houseId === H(11).id);
+    await resp('snakebite', 'person', snakebit, {date: d(-5), time: 'Evening (dusk)', place: 'Farm / field', reached: 'Yes, treated and sent home', hours: 3, before: ['Tied tightly (tourniquet)'], signs: ['none'], asv: 'Yes', observed: 48, late: 'No', wound: 'Healing', disability: ['none'], outcome: 'Still under treatment'}, {}, d(-2));
+    const BR = root.CG.bites.HOUSE_RISKS;
+    await resp('bite_risk', 'house', H(6), {items: [BR[0][0], BR[1][0], BR[3][0], BR[6][0], BR[10][0]]}, {}, d(-3));
+    await resp('bite_risk', 'house', H(8), {items: ['none']}, {}, d(-3));
+    await S.save('places', {gridId: g.id, type: 'wildlife', name: 'Woodpile by the field path', lat: base.lat + 0.0014, lon: base.lon + 0.0013, fields: {animal: 'Snake', seen: 3, hurt: 1}, checks: ['On a path used at night', 'Woodpile, rubble or tall grass'], inspected: d(-4), status: 'open'});
     const shop = (type, name, dl, dn, fields, checks) => S.save('places', {gridId: g.id, type, name, lat: base.lat + dl, lon: base.lon + dn, fields, checks, inspected: d(-6), status: 'open'});
     const meat = await shop('meat_shop', 'Chicken centre (demo)', -0.0008, 0.0014, {kinds: ['Broiler chicken', 'Eggs', 'Fish'], liveBirds: 'Yes', birdDeaths: 1, slaughter: 'At the shop', fssai: 'Seen', chickenPrice: 240, eggPrice: 7, upiId: 'demo.chicken@example'}, ['Waste thrown in the open (dogs, crows, rats)']);
     const kirana = await shop('grocery', 'Kirana store (demo)', 0.0004, 0.0011, {staples: ['Rice', 'Atta', 'Dals', 'Oil', 'Iodised salt', 'Milk', 'Eggs'], fortified: ['Rice', 'Oil'], fssai: 'Seen', ricePrice: 52, dalPrice: 160, oilPrice: 150, upiId: 'demo.kirana@example'}, ['none']);

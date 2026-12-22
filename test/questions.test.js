@@ -18,5 +18,5 @@ test('keys are unique within each form', () => {
 test('every reference is used at least once', () => {
   const used = new Set(JSON.stringify(Q, (k, v) => v).match(/"refs":\[[^\]]*\]/g).join(',').match(/[a-z0-9_]+(?=")/g));
   const assessSrc = require('fs').readFileSync(require('path').join(__dirname, '../www/js/assess.js'), 'utf8');
-  for (const k of Object.keys(Q.REFS)) assert.ok(used.has(k) || (assessSrc + ['vector', 'work', 'programs', 'stock', 'logistics', 'respond', 'records', 'ids', 'animals', 'food'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '../www/js/' + f + '.js'), 'utf8')).join('')).includes("'" + k + "'") || /^(asha2014|wilson1968)$/.test(k), 'unused reference ' + k);
+  for (const k of Object.keys(Q.REFS)) assert.ok(used.has(k) || (assessSrc + ['vector', 'work', 'programs', 'stock', 'logistics', 'respond', 'records', 'ids', 'animals', 'bites', 'food'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '../www/js/' + f + '.js'), 'utf8')).join('')).includes("'" + k + "'") || /^(asha2014|wilson1968)$/.test(k), 'unused reference ' + k);
 });

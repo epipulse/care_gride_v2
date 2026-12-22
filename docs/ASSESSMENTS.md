@@ -23,6 +23,10 @@ Every question, score and threshold cites a reference. The full reference list i
 | Personal history and addictions | person 10+ | 1 year | Tobacco with pack-years and the **Heaviness of Smoking Index**; **AUDIT-C** (positive at 4 or more for men, 3 or more for women); other substances (ASSIST list); **PHQ-2** (3 or more means PHQ-9 by the MO); sleep; past illness; medicines; allergy | Bush 1998, Bradley 2007, Heatherton 1989, Kroenke 2003, WHO ASSIST |
 | Environment measurement | grid point | per season | Noise against the CPCB zone limit (day or night), PM2.5 against the Indian AQI category, heat index against the NWS bands | Noise Rules 2000, NAAQS 2009, WHO AQG 2021, Rothfusz 1990 |
 | School / Anganwadi screening (RBSK) | school, Anganwadi | 1 year (school), 6 months (AWC) | Coverage, the 4 Ds, referrals | RBSK 2013 |
+| Snake and scorpion risk check | house | 1 year | 11 risks with points (floor sleeping counts most). 40% or more is high. **A planning aid, not a validated score** | WHO SEARO 2016, NAPSE 2024 |
+| Snake bite follow-up | person with a snake bite | day 7 (if venom given), day 30 | Danger signs, or not yet at a facility within 3 days, mean "Hospital now". Observation: 24 h, or 48 h after anti-snake venom | MoHFW 2017, NAPSE 2024 |
+| Scorpion sting follow-up | person with a sting | once | Any danger sign, or a child not yet at a facility, means "Hospital now" | Kumar 2015, Bawaskar 2011 |
+| Wild or large animal injury | person hurt | once | Mammal bite or scratch opens the rabies follow-up | MoEFCC 2021, NRCP 2019 |
 | **Custom forms** | any | set by the supervisor | Options marked `*` count as risk | - |
 
 **How a form is suggested.** A form shows on a house, person or place page when it applies, according to age, sex, pregnancy and place type. It is suggested again when its interval is up. A **high-risk result brings the recheck forward to 3 months at most.**

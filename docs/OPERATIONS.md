@@ -161,6 +161,22 @@ The grid shows % sterilised and % vaccinated against the 70% target (ABC Rules 2
 
 The next dose date becomes an alert. Previously vaccinated people need 2 doses and no RIG. Rodent bites need no rabies vaccine.
 
+**Snake bites, stings and wild animals** (`www/js/bites.js`). Report these as an illness: *snake bite*, *scorpion sting*, *injury by a wild or large animal*, *bee / wasp sting*.
+
+| Event | Alert | Follow-up form |
+|---|---|---|
+| Snake bite, last 3 days | 🚑 Emergency, top of the alerts: 108, first aid, nearest facility listed with anti-snake venom | Time to care, danger signs, venom, late reaction, wound, disability. Visits at about day 7 (if venom was given) and day 30 |
+| Scorpion sting, last 2 days | Emergency for a child or unknown age; other adults the same day | Danger signs, time to care, treatment, outcome |
+| Wild or large animal injury | Urgent: wound care, rabies vaccine, forest department | Animal and injury. A mammal bite or scratch also opens the rabies form |
+| Bee / wasp sting | Allergic-reaction warning for a day | None |
+
+- **Two first-aid rules that must never be mixed:** wash a dog, monkey or wild-pig bite with soap and water for 15 minutes; **do not wash**, cut, suck or tie a snake bite (MoHFW 2017).
+- The nearest facility is only as good as the list: tick *Anti-snake venom* under the services of each facility that has it, and call before sending someone.
+- **House check:** *Snake and scorpion risk check* on each house page, once a year, best before the monsoon. The points are a planning aid, not a tested score.
+- **Map:** the layer *Bites and stings (1 year)* marks the houses; the place type *Snake / wild animal spot* marks where animals are seen. Two or more snake bites or scorpion stings in a grid in a year raise a hotspot alert.
+- **Families** can report a snake bite, a sting, or a wild animal seen. Sightings go to the forest department after the volunteer checks them.
+- The app states no drug doses. **A clinician should check the wording before field use**, above all for scorpion stings: no national first-aid guideline was found for them.
+
 **Does AI help with animal surveillance?** Partly.
 
 Useful now:
@@ -290,7 +306,7 @@ One app, four uses (Settings → How this phone is used). Each phone connects by
 - 🏅 Grade and poster: the hygiene grade from the volunteer's last check (A no problems, B one or two, C three or more), what to fix to reach A, and a printable poster with the grade and the shop's UPI QR.
 - **Why shops join:** a free sales and credit book, orders from families nearby, the UPI QR, their grade shown to families (checked shops first), sales totals, help with FSSAI registration and food safety, and their price list in front of families.
 
-**Department phone** (municipal / panchayat sanitation, veterinary, water supply)
+**Department phone** (municipal / panchayat sanitation, veterinary, water supply, forest)
 - Only problems the volunteer has checked and sent to that department, oldest and most urgent first, with days open and an **overdue** mark (garbage after 2 days, drains 3, water 2, breeding sites 7, dead animals 1).
 - Each shows the place, landmark, photo, what is wrong and the volunteer's note, never who reported it. **Open in maps**, **Work started**, **Mark fixed** (a photo after the work is required). The volunteer confirms.
 - Use the counts (to do, overdue, fixed in 30 days) in the monthly convergence meeting.

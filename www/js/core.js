@@ -160,6 +160,9 @@
     {id: 'afp', label: 'Sudden weakness of legs/arms under 15 y (AFP)', group: 'afp', notify: true},
     {id: 'dogbite', label: 'Dog / animal bite', group: 'bite'},
     {id: 'snakebite', label: 'Snake bite', group: 'bite'},
+    {id: 'scorpion', label: 'Scorpion sting', group: 'bite'},
+    {id: 'wildanimal', label: 'Injury by a wild or large animal (wild pig, monkey, bear, bull)', group: 'bite'},
+    {id: 'insect', label: 'Bee / wasp sting', group: 'bite'},
     {id: 'death', label: 'Unusual death', group: 'death', notify: true}
   ];
   const CONFIRMED = ['Dengue', 'Malaria (P. vivax)', 'Malaria (P. falciparum)', 'Chikungunya', 'Typhoid', 'Hepatitis A / E', 'Cholera',

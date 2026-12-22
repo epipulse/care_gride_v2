@@ -136,7 +136,7 @@
       why: 'Every animal bite is a rabies emergency until shown otherwise. Tracks wound washing, the right category, the vaccine course, RIG for category III and the animal\'s outcome.',
       questions: () => [
         fq('date', 'Date of the bite / exposure', 'date', null, 'Vaccine days are counted from this date (day 0).', ['nrcp2019'], {required: true}),
-        fq('animal', 'Animal', 'select', ['Dog', 'Cat', 'Monkey', 'Mongoose / jackal / fox', 'Cattle / goat / pig', 'Bat', 'Rat / mouse / squirrel', 'Other'], 'Dogs cause most human rabies in India; any mammal can carry it.', ['nrcp2019'], {required: true}),
+        fq('animal', 'Animal', 'select', ['Dog', 'Cat', 'Monkey', 'Mongoose / jackal / fox', 'Wild pig / bear / other wild mammal', 'Cattle / goat / pig', 'Bat', 'Rat / mouse / squirrel', 'Other'], 'Dogs cause most human rabies in India; any mammal can carry it.', ['nrcp2019'], {required: true}),
         fq('owner', 'Whose animal', 'select', ['Pet of this house', 'Neighbour\'s pet', 'Stray / street', 'Wild'], 'Pets can be observed for 10 days; strays usually cannot.', ['nrcp2019']),
         fq('category', 'Category of exposure', 'select', CAT, 'Category II needs vaccine; category III needs vaccine and rabies immunoglobulin (RIG).', ['nrcp2019', 'who_rabies2018'], {required: true}),
         fq('washed', 'Wound washed with soap and running water for 15 minutes', 'select', ['Yes', 'Briefly', 'No'], 'Thorough washing at once removes much of the virus; do not stitch or apply chilli / oil.', ['nrcp2019']),

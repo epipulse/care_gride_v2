@@ -21,8 +21,8 @@
   'use strict';
 
   /** Points for a checked report, by kind. Fixed (confirmed by the volunteer) adds FIXED_BONUS. */
-  const REPORT_POINTS = {breeding: 20, garbage: 10, drain: 10, water: 15, dead_animal: 30, dogs: 10, food_shop: 10, new_place: 10, family_change: 15, other: 5,
-    nb_birth: 30, nb_death: 30, nb_sick: 25, nb_bite: 30, nb_pregnancy: 25};
+  const REPORT_POINTS = {breeding: 20, garbage: 10, drain: 10, water: 15, dead_animal: 30, dogs: 10, wildlife: 10, food_shop: 10, new_place: 10, family_change: 15, other: 5,
+    nb_birth: 30, nb_death: 30, nb_sick: 25, nb_bite: 30, nb_snake: 30, nb_sting: 25, nb_pregnancy: 25};
   const FIXED_BONUS = 10;
   const CHECKED = ['accepted', 'in_progress', 'done', 'closed'];
 

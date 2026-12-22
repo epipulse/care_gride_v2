@@ -1,4 +1,4 @@
-/* Community side of CareGrid: what families, shops and departments (municipal / panchayat, veterinary, water supply)
+/* Community side of CareGrid: what families, shops and departments (municipal / panchayat, veterinary, water supply, forest)
    do on their own phones, and the rules the sync server uses to keep each phone to its own records.
      - Families report problems on the map (filling the same place forms as enumerators) and request services.
        A volunteer checks each report before it counts; checked reports go to the right department.
@@ -18,7 +18,8 @@
     health: {label: 'Health team', icon: '🩺'},
     municipal: {label: 'Municipal / panchayat sanitation', icon: '🏛'},
     vet: {label: 'Veterinary department', icon: '🐄'},
-    water: {label: 'Water supply', icon: '🚰'}
+    water: {label: 'Water supply', icon: '🚰'},
+    forest: {label: 'Forest department', icon: '🌳'}
   };
 
   /** What a family can report. place = the place type whose form they fill (same questions as the enumerator). */
@@ -29,6 +30,7 @@
     water: {label: 'Water problem (leak, dirty water, no supply)', icon: '🚰', place: 'water', agency: 'water', days: 2},
     dead_animal: {label: 'Dead animals or birds', icon: '🐦', place: null, agency: 'vet', days: 1, urgent: true},
     dogs: {label: 'Stray dogs / monkeys / animal nuisance', icon: '🐕', place: 'roaming', agency: 'municipal', days: 14},
+    wildlife: {label: 'Snake, wild pig or other wild animal seen', icon: '🐍', place: 'wildlife', agency: 'forest', days: 2},
     food_shop: {label: 'Unhygienic food shop or stall', icon: '🍲', place: null, agency: 'health', days: 7},
     new_place: {label: 'Map a place (school, shop, temple, workplace…)', icon: '📍', place: '*', agency: 'health', days: 14},
     family_change: {label: 'Change in our family (birth, death, moved in / out, new phone)', icon: '👪', place: null, agency: 'health', days: 14},
@@ -38,6 +40,8 @@
     nb_death: {label: 'Someone died nearby', icon: '🕯', place: null, agency: 'health', days: 3, event: true},
     nb_sick: {label: 'Someone nearby is sick (fever, jaundice, diarrhoea, rash, long cough)', icon: '🤒', place: null, agency: 'health', days: 1, event: true, urgent: true},
     nb_bite: {label: 'Dog / animal bite', icon: '🐕', place: null, agency: 'health', days: 1, event: true, urgent: true},
+    nb_snake: {label: 'Snake bite', icon: '🐍', place: null, agency: 'health', days: 1, event: true, urgent: true},
+    nb_sting: {label: 'Scorpion, bee or wasp sting', icon: '🦂', place: null, agency: 'health', days: 1, event: true, urgent: true},
     nb_pregnancy: {label: 'A pregnant woman not yet seen by the ANM', icon: '🤰', place: null, agency: 'health', days: 7, event: true}
   };
   /** Extra questions for neighbourhood events (short; the volunteer confirms on a visit). */
@@ -45,7 +49,9 @@
     nb_birth: [{key: 'where', label: 'Born at', type: 'select', options: ['Home', 'Government hospital / PHC', 'Private hospital', 'Not known']}, {key: 'babySex', label: 'Baby', type: 'select', options: ['Girl', 'Boy', 'Not known']}],
     nb_death: [{key: 'ageGroup', label: 'Age of the person', type: 'select', options: ['Baby under 1 year', 'Child', 'Woman during or after pregnancy', 'Adult', 'Elderly', 'Not known']}, {key: 'cause', label: 'What happened (if known)', type: 'text'}],
     nb_sick: [{key: 'symptoms', label: 'What do they have', type: 'multi', options: ['Fever', 'Yellow eyes (jaundice)', 'Loose motions / vomiting', 'Rash', 'Cough more than 2 weeks', 'Breathing difficulty', 'Fits / unconscious', 'Many people sick together']}, {key: 'howMany', label: 'How many people', type: 'number'}],
-    nb_bite: [{key: 'animal', label: 'Animal', type: 'select', options: ['Street dog', 'Pet dog', 'Cat', 'Monkey', 'Other']}, {key: 'bleeding', label: 'Bleeding wound', type: 'select', options: ['Yes', 'No', 'Not known']}],
+    nb_bite: [{key: 'animal', label: 'Animal', type: 'select', options: ['Street dog', 'Pet dog', 'Cat', 'Monkey', 'Wild pig', 'Cattle / buffalo', 'Other']}, {key: 'bleeding', label: 'Bleeding wound', type: 'select', options: ['Yes', 'No', 'Not known']}],
+    nb_snake: [{key: 'went', label: 'Gone to hospital', type: 'select', options: ['Yes', 'On the way', 'Not yet']}, {key: 'ageGroup', label: 'Child or adult', type: 'select', options: ['Child', 'Adult']}],
+    nb_sting: [{key: 'by', label: 'Stung by', type: 'select', options: ['Scorpion', 'Bee / wasp', 'Not known']}, {key: 'ageGroup', label: 'Child or adult', type: 'select', options: ['Child', 'Adult']}, {key: 'signs', label: 'Any of these now', type: 'multi', options: ['Sweating or vomiting', 'Cold hands and feet', 'Trouble breathing', 'Swollen face or lips', 'Drowsy or fainted']}],
     nb_pregnancy: [{key: 'months', label: 'Months pregnant (about)', type: 'number'}]
   };
   const FAMILY_CHANGES = ['Baby born', 'Death in the family', 'Someone moved in', 'Someone moved out', 'Marriage', 'New phone number', 'Pregnancy', 'Other'];
@@ -64,7 +70,7 @@
     spray: {label: 'Mosquito spray / fogging request', icon: '🌫', role: 'Environment team', days: 7},
     other: {label: 'Other', icon: '🙋', role: 'Volunteer', days: 7}
   };
-  const EMERGENCY = 'For an emergency (unconscious, severe bleeding, difficulty breathing, labour pains, snake bite, accident) call 108 now. Police: 112.';
+  const EMERGENCY = 'For an emergency (unconscious, severe bleeding, difficulty breathing, labour pains, snake bite, scorpion sting in a child, accident) call 108 now. Police: 112.';
 
   /** Order life: placed -> accepted -> ready -> delivered; placed/accepted -> cancelled (by family) or declined (by shop). */
   const ORDER_NEXT = {placed: ['accepted', 'declined', 'cancelled'], accepted: ['ready', 'delivered', 'declined', 'cancelled'], ready: ['delivered', 'declined'], delivered: [], cancelled: [], declined: []};

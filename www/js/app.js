@@ -10,7 +10,7 @@
      #/food/FAMILY  #/buy?family=&shop=  #/pantry/FAMILY  #/meal/FAMILY   (shop / family phones: only buy, pantry, meal, settings) */
 (async function () {
   'use strict';
-  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, food: FD, community: CM, engage: EN, clinic: CL, pin: PN, boundary: BD, envaccess: EA} = window.CG;
+  const {core: C, questions: Q, forms: F, vaccines: V, growth: G, surveillance: SV, planner: PL, exporter: EX, backup: BK, store: ST, sync: SY, platform: PF, demo: DEMO, geoimport: GI, assess: AS, govdata: GD, vector: VE, work: WK, programs: PG, links: LK, ids: ID, respond: RS, stock: SK, logistics: LGX, records: RC, sitetypes: STY, animals: AN, bites: BT, food: FD, community: CM, engage: EN, clinic: CL, pin: PN, boundary: BD, envaccess: EA} = window.CG;
   const FORM_VERSION = 'cg-2026.12.1';
 
   /* ---------- settings (this phone only) ---------- */
@@ -81,7 +81,7 @@
   function openAlerts(b) {
     const dec = decisionsFor(b.grid.id);
     // the vector module's per-site alerts (with houses in flight range) replace the simpler per-site ones
-    return SV.suggest(b).filter((s) => !s.key.startsWith('breeding_')).concat(VE.suggest(b), AS.scoreActions(b), WK.suggest(b), PG.suggest(b), AN.suggest(b), (() => { const d = gridFoodData(b); return FD.suggest(b, d.fams, d.purchases, C.today(), d.checks, d.meals); })()).filter((s, i, all) => !all.some((x) => x.replaces === s.key)).filter((s) => !dec[s.key] || (dec[s.key].status === 'dismissed' && dec[s.key].until && dec[s.key].until < C.today()));
+    return SV.suggest(b).filter((s) => !s.key.startsWith('breeding_')).concat(VE.suggest(b), AS.scoreActions(b), WK.suggest(b), PG.suggest(b), AN.suggest(b), BT.suggest(b), (() => { const d = gridFoodData(b); return FD.suggest(b, d.fams, d.purchases, C.today(), d.checks, d.meals); })()).filter((s, i, all) => !all.some((x) => x.replaces === s.key)).filter((s) => !dec[s.key] || (dec[s.key].status === 'dismissed' && dec[s.key].until && dec[s.key].until < C.today())).sort(BT.byUrgency);
   }
   async function logVisit(gridId, kind, targetType, targetId, extra) {
     return S.save('visits', Object.assign({gridId, kind, targetType, targetId, date: C.today(), formVersion: FORM_VERSION}, settingOf(), extra || {}));
@@ -352,8 +352,9 @@
       <details class="refs"><summary>References</summary><ul>${refList(s.refs)}</ul></details>
       <div class="row"><button class="btn small" data-accept="${esc(s.key)}">Plan it</button><button class="btn small ghost" data-dismiss="${esc(s.key)}">Not now</button></div></div>`;
     const inc = RS.incidents(b);
-    t.innerHTML = `${inc.length ? `<div class="card"><h2>🚨 Field responses (${inc.filter((i) => i.status !== 'verified').length} open)</h2><p class="sub">Started by a breeding site with larvae or a case. The steps tick themselves from what the team records (house visits, inspections, tests, supplies used). A response is verified when the site is negative on recheck or no new case appears in 14 days.</p>${incidentsHtml(inc)}</div>` : ''}<div class="card"><h2>Suggested actions (${al.length})</h2><p class="sub">Worked out from this grid's cases, larval surveys, places, vaccines and growth. Each one says why. "Plan it" adds it to the visit plan; a supervisor can review it.</p>
-      ${al.length ? al.map(alertHtml).join('') : '<p class="empty">No suggested actions now.</p>'}</div>
+    const now = al.filter((s) => s.now), rest = al.filter((s) => !s.now);
+    t.innerHTML = `${now.length ? `<div class="card"><div class="row sb"><h2>🚑 Emergency (${now.length})</h2><a class="btn danger" href="tel:108">📞 108</a></div>${now.map(alertHtml).join('')}</div>` : ''}${inc.length ? `<div class="card"><h2>🚨 Field responses (${inc.filter((i) => i.status !== 'verified').length} open)</h2><p class="sub">Started by a breeding site with larvae or a case. The steps tick themselves from what the team records (house visits, inspections, tests, supplies used). A response is verified when the site is negative on recheck or no new case appears in 14 days.</p>${incidentsHtml(inc)}</div>` : ''}<div class="card"><h2>Suggested actions (${rest.length})</h2><p class="sub">Worked out from this grid's cases, larval surveys, places, vaccines and growth. Each one says why. "Plan it" adds it to the visit plan; a supervisor can review it.</p>
+      ${rest.length ? rest.map(alertHtml).join('') : '<p class="empty">No suggested actions now.</p>'}</div>
       <div class="card"><div class="row sb"><h2>Planned actions (${tasks.length})</h2><button class="btn small ghost" id="addtask">+ Add a task</button></div>
       <div class="list">${tasks.map((x) => `<div class="item"><span class="ic">✅</span><span class="grow"><b>${esc(x.title)}</b><small>Due ${fmt(x.due)} · ${esc(x.level || '')} · planned by ${esc(x.by || '')}</small><small>${esc(x.detail || '')}</small></span><span class="end"><button class="btn small ghost" data-done="${x.id}">Done</button></span></div>`).join('') || '<p class="empty">None.</p>'}</div></div>
       <details class="card"><summary><b>Decisions log (${Object.keys(dec).length})</b></summary><div class="list">${Object.values(dec).map((d) => `<div class="item"><span class="grow"><b>${esc(d.title)}</b><small>${esc(d.status)} on ${fmt(d.date)} by ${esc(d.by)}${d.reason ? ' · ' + esc(d.reason) : ''}</small></span></div>`).join('')}</div></details>`;
@@ -561,6 +562,13 @@
     const wa = L.layerGroup();
     for (const h of b.houses.filter(C.hasPoint)) { if (!h.water) continue; const far = +h.waterTime > 30, piped = h.water === 'Piped into house'; L.circleMarker([h.lat, h.lon], {radius: 8, color: '#fff', weight: 2, fillOpacity: 0.95, fillColor: piped ? '#1F5F9E' : far ? '#B42318' : '#7FB3D5'}).bindPopup('House ' + esc(h.houseNo) + '<br>' + esc(h.water) + (h.waterTime ? '<br>' + h.waterTime + ' min round trip' : '') + (h.waterDistance ? ', ' + h.waterDistance + ' m' : '')).addTo(wa); }
     over['Drinking-water access'] = wa;
+    const bs = L.layerGroup(), BICON = {dogbite: '🐕', snakebite: '🐍', scorpion: '🦂', wildanimal: '🐗', insect: '🐝'};
+    for (const h of b.houses.filter(C.hasPoint)) {
+      const xs = b.events.filter((e) => e.houseId === h.id && BICON[e.syndrome] && C.daysBetween(e.onset || e.date, C.today()) <= 365);
+      if (xs.length) L.marker([h.lat, h.lon], {icon: L.divIcon({className: '', html: `<div style="font-size:20px;line-height:28px;width:30px;height:30px;text-align:center;border-radius:50%;background:#fff;border:3px solid #B42318">${BICON[xs[0].syndrome]}</div>`, iconSize: [30, 30]})})
+        .bindPopup(`<b>House ${esc(h.houseNo)}</b><br>${xs.map((e) => esc(C.syndrome(e.syndrome).label) + ', ' + fmt(e.onset || e.date)).join('<br>')}<br><a href="#/house/${h.id}">Open</a>`).addTo(bs);
+    }
+    over['Bites and stings (1 year)'] = bs;
     mapBoundaryTools(t, b, centre, over);
     L.control.layers(bases, over, {collapsed: true}).addTo(map);
     if (pts.length > 1) map.fitBounds(pts, {padding: [30, 30], maxZoom: 18});
@@ -1150,7 +1158,7 @@
       ${p.dob && age < 1826 ? `<div class="card"><h2>📏 Growth</h2><div class="row"><input id="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight kg"><input id="ht" type="number" step="0.1" inputmode="decimal" placeholder="${G.position(age) === 'lying' ? 'Length (lying) cm' : 'Height (standing) cm'}"><input id="mu" type="number" step="0.1" inputmode="decimal" placeholder="MUAC cm"${age < 183 ? ' hidden' : ''}></div><div id="z" class="zline">Measure ${G.position(age) === 'lying' ? 'lying down (under 2 years)' : 'standing (2 years and over)'}.</div><button class="btn small" id="savegrowth">Save measurement</button>
         <table class="vtable">${gr.map((m) => { const a = G.assess({ageDays: C.ageDays(p.dob, m.date), sex: p.sex, weightKg: m.weightKg, heightCm: m.heightCm, measured: m.measured, muacCm: m.muacCm}); return `<tr><td>${fmt(m.date)}</td><td>${m.weightKg || '-'} kg · ${m.heightCm || '-'} cm${m.muacCm ? ' · MUAC ' + m.muacCm : ''}</td><td>WAZ ${a.waz ?? '-'} · HAZ ${a.haz ?? '-'} · WHZ ${a.whz ?? '-'}</td><td>${a.flags.map((f) => `<span class="pill ${f.level === 'red' ? 'red' : 'warn'}">${f.code}</span>`).join(' ')}</td></tr>`; }).join('')}</table></div>` : ''}
       ${dupCard(p)}${incidentCard('person', id, p.gridId)}${placesCard(p)}${F.isActive(p) ? opdCard(p) + consultsCard(p) + medsCard(p) : ''}
-      ${F.isActive(p) ? screeningCard(p) + formsCard('person', p, Object.assign(AS.personCtx(p), {bitten: S.list('events').some((e) => e.personId === p.id && e.syndrome === 'dogbite') || S.list('responses', {targetId: p.id}).some((x) => x.formId === 'animal_bite'), pregnant: preg, conditions: conds, vaccineGap: !!p.dob && age < 5 * 365.25 && V.toGive(p).some((x) => x.state === 'overdue' || x.state === 'missed')})) : ''}
+      ${F.isActive(p) ? screeningCard(p) + formsCard('person', p, Object.assign(AS.personCtx(p), BT.flags(p.id, S.list('events'), S.list('responses', {targetId: p.id})), {pregnant: preg, conditions: conds, vaccineGap: !!p.dob && age < 5 * 365.25 && V.toGive(p).some((x) => x.state === 'overdue' || x.state === 'missed')})) : ''}
       <div class="card"><h2>Illness reports</h2><div class="list">${ev.map((e) => `<a class="item" href="#/edit/event/${e.id}"><span class="ic">🤒</span><span class="grow"><b>${esc(C.syndrome(e.syndrome).label)}</b><small>Onset ${fmt(e.onset)}${e.lab ? ' · ' + esc(e.lab) : ''}${e.referredTo ? ' · referred to ' + esc(e.referredTo) : ''} · ${esc(e.outcome || 'outcome not recorded')}</small></span></a>`).join('') || '<p class="empty">None.</p>'}</div></div>
       ${(p.history || []).length ? `<details class="card"><summary><b>History (${p.history.length})</b></summary><div class="list">${p.history.map((x) => `<div class="item"><span class="grow"><b>${fmt(x.date)}: ${esc(x.type)}</b><small>${esc(x.reason || '')}${x.toHouse ? ' → house ' + esc((S.get('houses', x.toHouse) || {}).houseNo || '?') : ''}</small></span></div>`).join('')}</div></details>` : ''}`;
     bindPersonLinks(p);
@@ -1891,7 +1899,19 @@
       <div class="stat${a.sterilisedPct != null && a.sterilisedPct < 70 ? ' warn' : ''}"><b>${a.sterilisedPct ?? '-'}%</b><span>street dogs ear-notched (target 70%)</span></div>
       <div class="stat"><b>${a.bites90}</b><span>animal bites in 90 days (${a.bitesFollowed} followed up, ${a.biteHigh} need action)</span></div>
       <div class="stat${a.urgent ? ' warn' : ''}"><b>${a.urgent}</b><span>urgent animal signals</span></div></div>
-      <p class="sub">Count free-roaming animals with a <a href="#/new/place?grid=${b.grid.id}&type=roaming">🐕 count spot</a>; record household animals on each house page. Report sick or dead animals to the veterinary officer.</p></div>`;
+      <p class="sub">Count free-roaming animals with a <a href="#/new/place?grid=${b.grid.id}&type=roaming">🐕 count spot</a>; record household animals on each house page. Report sick or dead animals to the veterinary officer.</p></div>${bitesScoreCard(b)}`;
+  }
+  function bitesScoreCard(b) {
+    const x = BT.gridBites(b);
+    return `<div class="card"><h2>🐍 Snake bites, stings and wild animals</h2><div class="stats">
+      <div class="stat${x.snake ? ' warn' : ''}"><b>${x.snake}</b><span>snake bites in a year${x.medianHours != null ? ` (usually ${x.medianHours} h to reach care)` : ''}</span></div>
+      <div class="stat${x.scorpion ? ' warn' : ''}"><b>${x.scorpion}</b><span>scorpion stings</span></div>
+      <div class="stat"><b>${x.wild}</b><span>wild or large animal injuries</span></div>
+      <div class="stat"><b>${x.insect}</b><span>bee / wasp stings</span></div>
+      <div class="stat${x.deaths ? ' warn' : ''}"><b>${x.deaths}</b><span>deaths from these</span></div>
+      <div class="stat${x.housesHigh ? ' warn' : ''}"><b>${x.housesChecked}</b><span>houses checked for snake risk (${x.housesHigh} high)</span></div>
+      <div class="stat"><b>${x.spots}</b><span>snake / wild animal spots mapped</span></div></div>
+      <p class="sub">Do the snake and scorpion risk check from each house page, best before the monsoon. Map a <a href="#/new/place?grid=${b.grid.id}&type=wildlife">🐍 snake or wild animal spot</a>.</p></div>`;
   }
   function foodScoreCard(b) {
     const d = gridFoodData(b), g = FD.gridFood(b, d.fams, d.purchases, C.today(), d.checks, d.meals);
@@ -2056,18 +2076,21 @@
     }
     const T = ptype && Q.PLACE_TYPES[ptype];
     let photo = null;
-    const list = [{key: 'gps', label: K.event ? 'Where (the house, if you are near it)' : 'Where is it? (stand there)', type: 'gps', vital: true, required: kind !== 'family_change' && !K.event, why: 'So the volunteer and the department can find it.', refs: ['who_gis']},
+    const list = [{key: 'gps', label: K.event ? 'Where (the house, if you are near it)' : kind === 'wildlife' ? 'Where was it seen? (stay at a safe distance)' : 'Where is it? (stand there)', type: 'gps', vital: true, required: kind !== 'family_change' && !K.event, why: 'So the volunteer and the department can find it.', refs: ['who_gis']},
       {key: 'landmark', label: 'Landmark / street', type: 'text', vital: true, why: 'Helps find it when GPS is off by a few metres.', refs: ['who_gis']}]
       .concat(kind === 'family_change' ? [{key: 'change', label: 'What changed', type: 'select', options: CM.FAMILY_CHANGES, vital: true, required: true, why: 'Your volunteer updates the family record at the next visit.', refs: ['who_cbs2014']},
         {key: 'who', label: 'Who (name)', type: 'text', vital: true, why: 'Which member.', refs: ['who_cbs2014']}, {key: 'when', label: 'When', type: 'date', vital: true, why: 'Births and deaths are counted by date.', refs: ['who_cbs2014']}] : [])
       .concat(K.event ? [{key: 'who', label: 'Name / house / family (if you know)', type: 'text', vital: true, why: 'So the volunteer finds them quickly.', refs: ['who_cbs2014']}, {key: 'when', label: 'When did it happen', type: 'date', vital: true, why: 'Births, deaths and illness are counted by date.', refs: ['who_cbs2014']}]
         .concat((CM.EVENT_FIELDS[kind] || []).map((f) => Object.assign({}, f, {key: 'ev_' + f.key, vital: true, why: 'Helps the volunteer decide how soon to go.', refs: ['who_cbs2014']}))) : [])
-      .concat(T ? (T.name === undefined ? [{key: 'name', label: 'Name of the place (if it has one)', type: 'text', vital: true, why: 'So everyone uses the same name.', refs: ['who_gis']}] : []).concat(T.fields.map((f) => Object.assign({}, f, {key: 'fx_' + f.key, vital: false, required: false}))) : [])
+      .concat(T ? (T.name === undefined ? [{key: 'name', label: 'Name of the place (if it has one)', type: 'text', vital: true, why: 'So everyone uses the same name.', refs: ['who_gis']}] : []).concat(T.fields.map((f) => Object.assign({}, f, {key: 'fx_' + f.key, vital: kind === 'wildlife' && f.key === 'animal', required: false}))) : [])
       .concat(T && T.checks.length ? [{key: 'checks', label: 'What is wrong (tick what you see)', type: 'multi', options: T.checks, vital: true, why: T.why, refs: T.refs}] : [])
       .concat([{key: 'note', label: kind === 'family_change' ? 'Anything else' : 'Describe the problem', type: 'text', vital: true, why: 'Anything the volunteer should know.', refs: ['who_gis']}]);
-    const advice = {nb_bite: 'Wash the wound at once with soap and running water for 15 minutes, then go to the PHC today for the anti-rabies vaccine. Do not apply chilli, oil or turmeric.', nb_sick: 'If they have breathing difficulty, fits, are unconscious or very weak, call 108 now.', nb_death: 'If a woman died during pregnancy or within 6 weeks of delivery, or a baby died, the health team must review it.'}[kind];
+    const advice = {nb_bite: 'Wash the wound at once with soap and running water for 15 minutes, then go to the PHC today for the anti-rabies vaccine. Do not apply chilli, oil or turmeric.', nb_sick: 'If they have breathing difficulty, fits, are unconscious or very weak, call 108 now.', nb_death: 'If a woman died during pregnancy or within 6 weeks of delivery, or a baby died, the health team must review it.',
+      nb_snake: 'Call 108 and go to hospital now, even with no pain. Keep the person still; they must not walk. Do not tie, cut, suck or wash the bite. Do not go to a healer first. Send this report after help is on the way.',
+      nb_sting: 'Child stung by a scorpion: go to hospital now. Anyone with sweating, vomiting, cold hands and feet, trouble breathing, a swollen face or fainting: call 108 now. Do not cut or tie.',
+      wildlife: 'Keep away and keep children and animals away. Do not try to catch or kill it.'}[kind];
     form({title: K.icon + ' ' + (T && kind === 'new_place' ? 'Map: ' + T.label : K.label), sub: (K.event ? 'Goes to your volunteer, who will confirm it.' : 'Goes to your volunteer first' + (K.agency !== 'health' ? ', then to the ' + CM.AGENCIES[K.agency].label : '') + '.'), values: {}, list, autoGps: kind !== 'family_change',
-      top: (advice ? `<p class="alert high">${esc(advice)}${kind !== 'nb_death' ? ' <a class="btn small danger" href="tel:108">📞 108</a>' : ''}</p>` : '') + (kind === 'family_change' || ['nb_birth', 'nb_death', 'nb_pregnancy'].includes(kind) ? '' : photoField('rphoto', kind === 'nb_bite' ? 'Photo of the wound (optional, no face)' : kind === 'nb_sick' ? 'Photo (optional: rash or the problem only, no face)' : undefined)),
+      top: (advice ? `<p class="alert high">${esc(advice)}${!['nb_death', 'wildlife'].includes(kind) ? ' <a class="btn small danger" href="tel:108">📞 108</a>' : ''}</p>` : '') + (kind === 'family_change' || ['nb_birth', 'nb_death', 'nb_pregnancy', 'nb_snake'].includes(kind) ? '' : photoField('rphoto', kind === 'nb_bite' ? 'Photo of the wound (optional, no face)' : kind === 'nb_sick' ? 'Photo (optional: rash or the problem only, no face)' : kind === 'wildlife' ? 'Photo (optional, only from a safe distance)' : undefined)),
       onSave: async (v) => {
         const fields = {}, event = {};
         for (const f of CM.EVENT_FIELDS[kind] || []) if (v['ev_' + f.key] != null && v['ev_' + f.key] !== '') event[f.key] = v['ev_' + f.key];

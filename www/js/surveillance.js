@@ -172,7 +172,7 @@
     }
     const bites = ev.filter((x) => x.syndrome === 'dogbite' && inLast(x.onset, on, 30));
     for (const e of bites) {
-      add({key: 'bite_' + e.id, level: 'urgent', title: 'Dog bite: wound wash and anti-rabies vaccine', why: `${nameOf(e)} was bitten on ${e.onset}.`,
+      add({key: 'bite_' + e.id, level: 'urgent', title: 'Dog / animal bite: wound wash and anti-rabies vaccine', why: `${nameOf(e)} was bitten on ${e.onset}.`,
         actions: ['Wash the wound with soap and water for 15 minutes', 'Anti-rabies vaccine (and RIG for category III) at ' + nearest('Anti-rabies vaccine'), 'Check all doses are completed'],
         targets: [{type: 'event', id: e.id}], refs: ['nrcp2019', 'who_rabies2018'], dueDays: 0});
     }
